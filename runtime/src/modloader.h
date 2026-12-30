@@ -39,6 +39,9 @@ struct ModEntry {
     std::vector<std::filesystem::path> exefs_patches;
     std::vector<std::filesystem::path> mod_cpks;  // Packed CPK overlays (e.g. p5r/mods.cpk, mods.cpk)
     std::vector<LooseFile> loose_cpk_files;
+    std::vector<LooseFile> p4g_data_e_files;
+    std::vector<LooseFile> p4g_init_free_files;
+    std::vector<std::filesystem::path> p4g_tbp_files;
 };
 
 struct BaseCpkSource {
@@ -58,6 +61,13 @@ public:
                                              std::string& error,
                                              const std::vector<std::filesystem::path>& extra_cpks_low_to_high = {});
 
+    static std::shared_ptr<VirtualCpk> build_p4g_data_e(
+        const BaseCpkSource& base_data_e,
+        const std::vector<LooseFile>& data_e_low_to_high,
+        const std::vector<LooseFile>& init_free_low_to_high,
+        const std::vector<std::filesystem::path>& tbp_low_to_high,
+        std::string& error);
+
     uint64_t size() const { return total_size_; }
     size_t entry_count() const { return entry_count_; }
     size_t loose_override_count() const { return loose_count_; }
@@ -65,7 +75,7 @@ public:
     uint64_t read(uint64_t offset, void* dst, uint64_t len) const;
 
 private:
-    enum class SpanKind { MemoryHeader, MemoryEtoc, BaseCpk, HostLooseFile };
+    enum class SpanKind { MemoryHeader, MemoryEtoc, MemoryBuffer, BaseCpk, HostLooseFile };
 
     struct Span {
         uint64_t start = 0;
@@ -73,6 +83,7 @@ private:
         SpanKind kind = SpanKind::MemoryHeader;
         uint64_t src_offset = 0;
         std::string host_path;
+        std::shared_ptr<std::vector<uint8_t>> mem_buf;
     };
 
     struct CachedFd {

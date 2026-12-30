@@ -1,5 +1,7 @@
 #include "modloader.h"
 
+#include <nx/runtime.h>
+
 #include <fcntl.h>
 #if defined(_WIN32)
 #include <io.h>
@@ -332,6 +334,46 @@ void scan_single_mod(ModEntry& m) {
             continue;
         }
 
+        if (lo == "data_e") {
+            std::error_code it_ec;
+            for (const auto& entry : fs::recursive_directory_iterator(child.path(), it_ec)) {
+                if (!entry.is_regular_file(it_ec)) continue;
+                std::string rel = to_utf8(fs::relative(entry.path(), child.path(), it_ec));
+                std::replace(rel.begin(), rel.end(), '\\', '/');
+                if (rel.empty() || it_ec) continue;
+                std::string lo_rel = to_lower_ascii(rel);
+                std::string fname = to_utf8(entry.path().filename());
+                uint64_t sz = uint64_t(entry.file_size(it_ec));
+                if (it_ec) continue;
+                if (lo_rel.rfind("init_free/", 0) == 0) {
+                    std::string inner = rel.substr(10);
+                    auto slash = inner.rfind('/');
+                    std::string dir = slash == std::string::npos ? "" : inner.substr(0, slash);
+                    std::string file = slash == std::string::npos ? inner : inner.substr(slash + 1);
+                    m.p4g_init_free_files.push_back({dir, file, entry.path(), sz, m.id});
+                } else {
+                    std::string ext = to_lower_ascii(to_utf8(entry.path().extension()));
+                    // Skip uncompiled AtlusScript source files (.flow/.msg) — P4G only reads compiled .bf/.arc/.bin.
+                    if (ext == ".flow" || ext == ".msg" || ext == ".txt" || ext == ".md") continue;
+                    auto slash = rel.rfind('/');
+                    std::string dir = slash == std::string::npos ? "" : rel.substr(0, slash);
+                    m.p4g_data_e_files.push_back({dir, fname, entry.path(), sz, m.id});
+                }
+            }
+            continue;
+        }
+
+        if (lo == "tblpatches") {
+            std::error_code it_ec;
+            for (const auto& entry : fs::recursive_directory_iterator(child.path(), it_ec)) {
+                if (!entry.is_regular_file(it_ec)) continue;
+                if (to_lower_ascii(to_utf8(entry.path().extension())) == ".tbp") {
+                    m.p4g_tbp_files.push_back(entry.path());
+                }
+            }
+            continue;
+        }
+
         if (lo == "bind") {
             collect_loose_tree(child.path(), "", true, m.id, m.loose_cpk_files, &m.mod_cpks);
             continue;
@@ -402,6 +444,7 @@ void scan_single_mod(ModEntry& m) {
     m.mod_cpks.erase(std::unique(m.mod_cpks.begin(), m.mod_cpks.end()), m.mod_cpks.end());
     std::sort(m.romfs_roots.begin(), m.romfs_roots.end());
     m.romfs_roots.erase(std::unique(m.romfs_roots.begin(), m.romfs_roots.end()), m.romfs_roots.end());
+    std::sort(m.p4g_tbp_files.begin(), m.p4g_tbp_files.end());
 }
 
 // ---- CRI @UTF parsing & building helpers ----------------------------------------------------------------------
@@ -414,7 +457,7 @@ struct BaseTocEntry {
     uint64_t abs_offset = 0;
 };
 
-bool parse_base_cpk_entries(const BaseCpkSource& base, std::vector<BaseTocEntry>& out) {
+bool parse_base_cpk_entries(const BaseCpkSource& base, std::vector<BaseTocEntry>& out, bool preserve_case = false) {
     if (base.size < 0x820 || !base.read) return false;
     uint8_t head[16] = {};
     if (base.read(0, head, 16) != 16 || std::memcmp(head, "CPK ", 4) != 0) return false;
@@ -512,8 +555,8 @@ bool parse_base_cpk_entries(const BaseCpkSource& base, std::vector<BaseTocEntry>
     }
     for (auto& r : trows) {
         BaseTocEntry e;
-        e.dir = to_upper_ascii(r["DirName"].second);
-        e.file = to_upper_ascii(r["FileName"].second);
+        e.dir = preserve_case ? r["DirName"].second : to_upper_ascii(r["DirName"].second);
+        e.file = preserve_case ? r["FileName"].second : to_upper_ascii(r["FileName"].second);
         e.comp_size = uint32_t(r["FileSize"].first);
         e.extract_size = uint32_t(r["ExtractSize"].first ? r["ExtractSize"].first : r["FileSize"].first);
         e.abs_offset = base_off + r["FileOffset"].first;
@@ -1041,11 +1084,427 @@ std::shared_ptr<VirtualCpk> VirtualCpk::build(const BaseCpkSource* base_patch1,
     wrap_cri_chunk("ETOC", etoc_utf, vcpk->etoc_block_);
 
     // Insert memory spans for header+TOC and ETOC and sort all spans by start offset for O(log N) reads.
-    vcpk->spans_.insert(vcpk->spans_.begin(), Span{0, vcpk->header_and_toc_.size(), SpanKind::MemoryHeader, 0, {}});
-    vcpk->spans_.push_back(Span{etoc_offset, vcpk->etoc_block_.size(), SpanKind::MemoryEtoc, 0, {}});
+    vcpk->spans_.insert(vcpk->spans_.begin(), Span{0, vcpk->header_and_toc_.size(), SpanKind::MemoryHeader, 0, {}, {}});
+    vcpk->spans_.push_back(Span{etoc_offset, vcpk->etoc_block_.size(), SpanKind::MemoryEtoc, 0, {}, {}});
     std::sort(vcpk->spans_.begin(), vcpk->spans_.end(),
               [](const Span& a, const Span& b) { return a.start < b.start; });
 
+    vcpk->total_size_ = etoc_offset + vcpk->etoc_block_.size();
+    return vcpk;
+}
+
+namespace {
+
+bool read_host_all(const fs::path& path, std::vector<uint8_t>& out) {
+    FILE* f = std::fopen(to_utf8(path).c_str(), "rb");
+    if (!f) return false;
+    std::fseek(f, 0, SEEK_END);
+    long sz = std::ftell(f);
+    if (sz < 0) { std::fclose(f); return false; }
+    std::fseek(f, 0, SEEK_SET);
+    out.resize(static_cast<size_t>(sz));
+    size_t got = sz > 0 ? std::fread(out.data(), 1, out.size(), f) : 0;
+    std::fclose(f);
+    return got == out.size();
+}
+
+struct P4gBinRecord {
+    std::string name;
+    std::vector<uint8_t> data;
+};
+
+bool decompress_crilayla(const std::vector<uint8_t>& in, std::vector<uint8_t>& out) {
+    if (in.size() < 0x110 || std::memcmp(in.data(), "CRILAYLA", 8) != 0) return false;
+    uint32_t uncomp_size = 0, comp_size = 0;
+    std::memcpy(&uncomp_size, in.data() + 8, 4);
+    std::memcpy(&comp_size, in.data() + 12, 4);
+    if (16u + uint64_t(comp_size) + 0x100u > in.size()) return false;
+    out.assign(0x100u + size_t(uncomp_size), 0);
+    std::memcpy(out.data(), in.data() + 16 + comp_size, 0x100);
+    size_t src_pos = 16 + comp_size;
+    uint32_t bit_pool = 0;
+    int bits_left = 0;
+    auto get_bits = [&](int n) -> uint32_t {
+        uint32_t res = 0;
+        while (n > 0) {
+            if (bits_left == 0) {
+                if (src_pos <= 16) return res;
+                bit_pool = in[--src_pos];
+                bits_left = 8;
+            }
+            int take = std::min(n, bits_left);
+            res = (res << take) | ((bit_pool >> (bits_left - take)) & ((1u << take) - 1u));
+            bits_left -= take;
+            n -= take;
+        }
+        return res;
+    };
+    static constexpr int kVleLens[] = {2, 3, 5, 8};
+    size_t written = 0;
+    const size_t out_end = 0x100u + size_t(uncomp_size);
+    while (written < uncomp_size) {
+        if (get_bits(1)) {
+            uint32_t back_off = get_bits(13) + 3;
+            uint32_t length = 3;
+            int level = 0;
+            while (true) {
+                int bits = level < 4 ? kVleLens[level] : 8;
+                uint32_t v = get_bits(bits);
+                length += v;
+                if (v != ((1u << bits) - 1u)) break;
+                level++;
+            }
+            for (uint32_t i = 0; i < length && written < uncomp_size; i++) {
+                size_t dst = out_end - 1 - written;
+                size_t src = dst + back_off;
+                out[dst] = src < out.size() ? out[src] : 0;
+                written++;
+            }
+        } else {
+            out[out_end - 1 - written] = uint8_t(get_bits(8));
+            written++;
+        }
+    }
+    return true;
+}
+
+bool parse_p4g_bin(const std::vector<uint8_t>& raw, std::vector<P4gBinRecord>& out) {
+    size_t off = 0;
+    while (off + 256 <= raw.size()) {
+        size_t nlen = 0;
+        while (nlen < 252 && raw[off + nlen] != 0) nlen++;
+        if (nlen == 0) break;
+        uint32_t sz = 0;
+        std::memcpy(&sz, raw.data() + off + 252, 4);
+        size_t data_off = off + 256;
+        if (data_off + sz > raw.size()) return false;
+        P4gBinRecord rec;
+        rec.name.assign(reinterpret_cast<const char*>(raw.data() + off), nlen);
+        rec.data.assign(raw.begin() + data_off, raw.begin() + data_off + sz);
+        out.push_back(std::move(rec));
+        off = data_off + ((size_t(sz) + 63u) & ~size_t(63u));
+    }
+    return !out.empty();
+}
+
+std::shared_ptr<std::vector<uint8_t>> pack_p4g_bin(const std::vector<P4gBinRecord>& recs) {
+    size_t total = 256;
+    for (const auto& r : recs) total += 256 + ((r.data.size() + 63u) & ~size_t(63u));
+    auto buf = std::make_shared<std::vector<uint8_t>>(total, 0);
+    size_t off = 0;
+    for (const auto& r : recs) {
+        size_t copy_n = std::min<size_t>(r.name.size(), 251);
+        std::memcpy(buf->data() + off, r.name.data(), copy_n);
+        uint32_t sz = uint32_t(r.data.size());
+        std::memcpy(buf->data() + off + 252, &sz, 4);
+        if (sz > 0) std::memcpy(buf->data() + off + 256, r.data.data(), sz);
+        off += 256 + ((r.data.size() + 63u) & ~size_t(63u));
+    }
+    return buf;
+}
+
+bool extract_json_str(const std::string& obj, const char* key, std::string& out) {
+    std::string pat = std::string("\"") + key + "\"";
+    auto pos = obj.find(pat);
+    if (pos == std::string::npos) return false;
+    pos = obj.find(':', pos + pat.size());
+    if (pos == std::string::npos) return false;
+    auto q1 = obj.find('"', pos + 1);
+    if (q1 == std::string::npos) return false;
+    auto q2 = obj.find('"', q1 + 1);
+    if (q2 == std::string::npos) return false;
+    out = obj.substr(q1 + 1, q2 - q1 - 1);
+    return true;
+}
+
+bool extract_json_int(const std::string& obj, const char* key, uint64_t& out) {
+    std::string pat = std::string("\"") + key + "\"";
+    auto pos = obj.find(pat);
+    if (pos == std::string::npos) return false;
+    pos = obj.find(':', pos + pat.size());
+    if (pos == std::string::npos) return false;
+    pos++;
+    while (pos < obj.size() && (obj[pos] == ' ' || obj[pos] == '\t' || obj[pos] == '\n' || obj[pos] == '\r')) pos++;
+    if (pos >= obj.size() || !std::isdigit(static_cast<unsigned char>(obj[pos]))) return false;
+    out = std::strtoull(obj.c_str() + pos, nullptr, 10);
+    return true;
+}
+
+size_t apply_tbp_file(const fs::path& tbp_path, std::vector<P4gBinRecord>& recs) {
+    std::vector<uint8_t> raw;
+    if (!read_host_all(tbp_path, raw)) return 0;
+    std::string json(raw.begin(), raw.end());
+    size_t applied = 0;
+    size_t pos = json.find("\"Patches\"");
+    if (pos == std::string::npos) return 0;
+    pos = json.find('[', pos);
+    if (pos == std::string::npos) return 0;
+
+    while ((pos = json.find('{', pos)) != std::string::npos) {
+        size_t end = json.find('}', pos);
+        if (end == std::string::npos) break;
+        std::string obj = json.substr(pos, end - pos + 1);
+        pos = end + 1;
+
+        std::string tbl, hex;
+        uint64_t section = 0, offset = 0;
+        if (!extract_json_str(obj, "tbl", tbl) || !extract_json_int(obj, "section", section) ||
+            !extract_json_int(obj, "offset", offset) || !extract_json_str(obj, "data", hex)) continue;
+
+        std::vector<uint8_t> bytes;
+        for (size_t i = 0; i < hex.size();) {
+            while (i < hex.size() && (hex[i] == ' ' || hex[i] == '\t' || hex[i] == '\r' || hex[i] == '\n')) i++;
+            if (i + 1 >= hex.size()) break;
+            char pair[3] = {hex[i], hex[i + 1], 0};
+            char* stop = nullptr;
+            unsigned long v = std::strtoul(pair, &stop, 16);
+            if (stop != pair + 2) break;
+            bytes.push_back(uint8_t(v));
+            i += 2;
+        }
+        if (bytes.empty()) continue;
+
+        std::string want_suffix = "/" + to_lower_ascii(tbl) + ".tbl";
+        std::string want_exact = to_lower_ascii(tbl) + ".tbl";
+        for (auto& rec : recs) {
+            std::string lo = to_lower_ascii(rec.name);
+            bool match = (lo == want_exact) ||
+                         (lo.size() > want_suffix.size() && lo.compare(lo.size() - want_suffix.size(), want_suffix.size(), want_suffix) == 0);
+            if (!match) continue;
+            size_t soff = 0;
+            uint64_t sec_idx = 0;
+            while (soff + 4 <= rec.data.size()) {
+                uint32_t ssz = 0;
+                std::memcpy(&ssz, rec.data.data() + soff, 4);
+                if (ssz == 0) break;
+                if (sec_idx == section) {
+                    size_t dst_off = soff + 4 + size_t(offset);
+                    if (offset <= ssz && offset + bytes.size() <= ssz && dst_off + bytes.size() <= rec.data.size()) {
+                        std::memcpy(rec.data.data() + dst_off, bytes.data(), bytes.size());
+                        applied++;
+                    }
+                    break;
+                }
+                sec_idx++;
+                soff = (soff + 4 + size_t(ssz) + 15u) & ~size_t(15u);
+            }
+            break;
+        }
+    }
+    return applied;
+}
+
+}  // namespace
+
+std::shared_ptr<VirtualCpk> VirtualCpk::build_p4g_data_e(
+    const BaseCpkSource& base_data_e,
+    const std::vector<LooseFile>& data_e_low_to_high,
+    const std::vector<LooseFile>& init_free_low_to_high,
+    const std::vector<fs::path>& tbp_low_to_high,
+    std::string& error) {
+    if (data_e_low_to_high.empty() && init_free_low_to_high.empty() && tbp_low_to_high.empty()) return nullptr;
+    std::vector<BaseTocEntry> base_entries;
+    if (!parse_base_cpk_entries(base_data_e, base_entries, /*preserve_case=*/true)) {
+        error = "failed to parse base data_e.cpk TOC";
+        return nullptr;
+    }
+
+    struct MergedItem {
+        std::string dir;
+        std::string file;
+        std::string full_key;
+        bool is_loose = false;
+        uint32_t comp_size = 0;
+        uint32_t extract_size = 0;
+        uint64_t base_abs_off = 0;
+        std::string host_path;
+        std::shared_ptr<std::vector<uint8_t>> mem_buf;
+    };
+
+    std::map<std::string, MergedItem> merged;
+    std::unordered_map<std::string, std::string> lower_to_key;
+    for (auto& b : base_entries) {
+        std::string full = b.dir.empty() ? b.file : (b.dir + "/" + b.file);
+        merged[full] = {b.dir, b.file, full, false, b.comp_size, b.extract_size, b.abs_offset, {}, {}};
+        lower_to_key[to_lower_ascii(full)] = full;
+    }
+
+    size_t overrides = 0;
+    for (const auto& lf : data_e_low_to_high) {
+        if (lf.size > 0xFFFFFFFFull) continue;
+        std::string full = lf.cpk_dir.empty() ? lf.cpk_file : (lf.cpk_dir + "/" + lf.cpk_file);
+        std::string lo = to_lower_ascii(full);
+        auto lk = lower_to_key.find(lo);
+        std::string use_dir = lf.cpk_dir;
+        std::string use_file = lf.cpk_file;
+        std::string use_key = full;
+        if (lk != lower_to_key.end()) {
+            use_key = lk->second;
+            use_dir = merged[use_key].dir;
+            use_file = merged[use_key].file;
+        } else {
+            lower_to_key[lo] = use_key;
+        }
+        uint32_t sz32 = uint32_t(lf.size);
+        merged[use_key] = {use_dir, use_file, use_key, true, sz32, sz32, 0, to_utf8(lf.host_path), {}};
+        overrides++;
+    }
+
+    if (!init_free_low_to_high.empty() || !tbp_low_to_high.empty()) {
+        auto it = lower_to_key.find("init_free.bin");
+        if (it == lower_to_key.end()) {
+            nx::log("fs: p4g mod: init_free.bin not found in base data_e.cpk");
+        } else {
+            auto& entry = merged[it->second];
+            std::vector<uint8_t> raw(entry.comp_size);
+            uint64_t got = entry.is_loose ? 0 : base_data_e.read(entry.base_abs_off, raw.data(), raw.size());
+            if (got != raw.size()) {
+                nx::log("fs: p4g mod: init_free.bin read failed (off=%#llx want=%u got=%llu)",
+                        (unsigned long long)entry.base_abs_off, entry.comp_size, (unsigned long long)got);
+            } else {
+                const bool is_cri = raw.size() >= 8 && std::memcmp(raw.data(), "CRILAYLA", 8) == 0;
+                std::vector<uint8_t> uncomp;
+                const std::vector<uint8_t>* bin_src = &raw;
+                if (is_cri) {
+                    if (decompress_crilayla(raw, uncomp)) {
+                        bin_src = &uncomp;
+                        nx::log("fs: p4g mod: decompressed init_free.bin %zu -> %zu bytes", raw.size(), uncomp.size());
+                    } else {
+                        nx::log("fs: p4g mod: CRILAYLA decompress failed for init_free.bin (%zu bytes)", raw.size());
+                    }
+                }
+                std::vector<P4gBinRecord> recs;
+                if (!parse_p4g_bin(*bin_src, recs)) {
+                    nx::log("fs: p4g mod: parse_p4g_bin failed (size=%zu crilayla=%d first4=%02x%02x%02x%02x)",
+                            bin_src->size(), is_cri ? 1 : 0,
+                            bin_src->size() > 0 ? (*bin_src)[0] : 0,
+                            bin_src->size() > 1 ? (*bin_src)[1] : 0,
+                            bin_src->size() > 2 ? (*bin_src)[2] : 0,
+                            bin_src->size() > 3 ? (*bin_src)[3] : 0);
+                } else {
+                    size_t inner_changes = 0;
+                    for (const auto& lf : init_free_low_to_high) {
+                        std::string rel = lf.cpk_dir.empty() ? lf.cpk_file : (lf.cpk_dir + "/" + lf.cpk_file);
+                        std::string lo_rel = to_lower_ascii(rel);
+                        std::vector<uint8_t> fdata;
+                        if (!read_host_all(lf.host_path, fdata)) continue;
+                        bool replaced = false;
+                        for (auto& r : recs) {
+                            if (to_lower_ascii(r.name) == lo_rel) {
+                                r.data = std::move(fdata);
+                                replaced = true;
+                                inner_changes++;
+                                break;
+                            }
+                        }
+                        if (!replaced) {
+                            recs.push_back({rel, std::move(fdata)});
+                            inner_changes++;
+                        }
+                    }
+                    for (const auto& tbp : tbp_low_to_high) {
+                        size_t n = apply_tbp_file(tbp, recs);
+                        nx::log("fs: p4g mod: tbp %s -> %zu patches applied", to_utf8(tbp.filename()).c_str(), n);
+                        inner_changes += n;
+                    }
+                    if (inner_changes > 0) {
+                        entry.mem_buf = pack_p4g_bin(recs);
+                        entry.comp_size = uint32_t(entry.mem_buf->size());
+                        entry.extract_size = entry.comp_size;
+                        entry.is_loose = true;
+                        overrides += inner_changes;
+                        nx::log("fs: p4g mod: repacked init_free.bin (%zu records, %zu changes, %u bytes)",
+                                recs.size(), inner_changes, entry.comp_size);
+                    }
+                }
+            }
+        }
+    }
+
+    std::vector<MergedItem> sorted_items;
+    sorted_items.reserve(merged.size());
+    for (auto& [k, v] : merged) sorted_items.push_back(std::move(v));
+    std::sort(sorted_items.begin(), sorted_items.end(), [](const MergedItem& a, const MergedItem& b) {
+        const size_t n = std::min(a.full_key.size(), b.full_key.size());
+        int cmp = std::memcmp(a.full_key.data(), b.full_key.data(), n);
+        return cmp != 0 ? (cmp < 0) : (a.full_key.size() < b.full_key.size());
+    });
+
+    constexpr uint64_t kTocOffset = 0x800;
+    std::vector<TocRowSpec> specs(sorted_items.size());
+    for (size_t i = 0; i < sorted_items.size(); i++) {
+        specs[i].dir = sorted_items[i].dir;
+        specs[i].file = sorted_items[i].file;
+        specs[i].comp_size = sorted_items[i].comp_size;
+        specs[i].extract_size = sorted_items[i].extract_size;
+        specs[i].rel_offset = 0;
+        specs[i].id = uint32_t(i);
+    }
+    std::vector<uint8_t> dummy_toc = build_toc_utf(specs);
+    const uint64_t toc_chunk_size = 16 + uint64_t(dummy_toc.size());
+    const uint64_t content_offset = align_up(kTocOffset + toc_chunk_size, 0x800);
+
+    auto vcpk = std::make_shared<VirtualCpk>();
+    vcpk->base_ = base_data_e;
+    vcpk->entry_count_ = sorted_items.size();
+    vcpk->loose_count_ = overrides;
+
+    uint64_t cursor = content_offset;
+    uint64_t enabled_packed = 0, enabled_data = 0;
+    for (size_t i = 0; i < sorted_items.size(); i++) {
+        const auto& item = sorted_items[i];
+        cursor = align_up(cursor, 512);
+        specs[i].rel_offset = cursor - kTocOffset;
+        enabled_packed += item.comp_size;
+        enabled_data += item.extract_size;
+
+        if (item.comp_size > 0) {
+            Span sp;
+            sp.start = cursor;
+            sp.size = item.comp_size;
+            if (item.mem_buf) {
+                sp.kind = SpanKind::MemoryBuffer;
+                sp.mem_buf = item.mem_buf;
+            } else if (item.is_loose) {
+                sp.kind = SpanKind::HostLooseFile;
+                sp.src_offset = 0;
+                sp.host_path = item.host_path;
+            } else {
+                sp.kind = SpanKind::BaseCpk;
+                sp.src_offset = item.base_abs_off;
+            }
+            vcpk->spans_.push_back(std::move(sp));
+        }
+        cursor = align_up(cursor + item.comp_size, 512);
+    }
+
+    const uint64_t etoc_offset = align_up(std::max(cursor, content_offset + 512), 0x800);
+    const uint64_t content_size = etoc_offset - content_offset;
+
+    std::vector<uint8_t> toc_utf = build_toc_utf(specs);
+    std::vector<uint8_t> etoc_utf = build_etoc_utf(uint32_t(sorted_items.size()));
+    const uint64_t etoc_chunk_size = 16 + uint64_t(etoc_utf.size());
+
+    std::vector<uint8_t> hdr_utf = build_cpk_header_utf(
+        content_offset, content_size, kTocOffset, toc_chunk_size,
+        etoc_offset, etoc_chunk_size, enabled_packed, enabled_data,
+        uint32_t(sorted_items.size()));
+
+    vcpk->header_and_toc_.reserve(static_cast<size_t>(content_offset));
+    wrap_cri_chunk("CPK ", hdr_utf, vcpk->header_and_toc_);
+    if (vcpk->header_and_toc_.size() > kTocOffset) {
+        error = "data_e CPK header exceeded 0x800 bytes";
+        return nullptr;
+    }
+    vcpk->header_and_toc_.resize(static_cast<size_t>(kTocOffset), 0);
+    wrap_cri_chunk("TOC ", toc_utf, vcpk->header_and_toc_);
+    vcpk->header_and_toc_.resize(static_cast<size_t>(content_offset), 0);
+    wrap_cri_chunk("ETOC", etoc_utf, vcpk->etoc_block_);
+
+    vcpk->spans_.insert(vcpk->spans_.begin(), Span{0, vcpk->header_and_toc_.size(), SpanKind::MemoryHeader, 0, {}, {}});
+    vcpk->spans_.push_back(Span{etoc_offset, vcpk->etoc_block_.size(), SpanKind::MemoryEtoc, 0, {}, {}});
+    std::sort(vcpk->spans_.begin(), vcpk->spans_.end(),
+              [](const Span& a, const Span& b) { return a.start < b.start; });
     vcpk->total_size_ = etoc_offset + vcpk->etoc_block_.size();
     return vcpk;
 }
@@ -1124,6 +1583,9 @@ uint64_t VirtualCpk::read(uint64_t offset, void* dst, uint64_t len) const {
                 break;
             case SpanKind::MemoryEtoc:
                 std::memcpy(target, etoc_block_.data() + rel, static_cast<size_t>(seg_len));
+                break;
+            case SpanKind::MemoryBuffer:
+                if (it->mem_buf) std::memcpy(target, it->mem_buf->data() + rel, static_cast<size_t>(seg_len));
                 break;
             case SpanKind::BaseCpk:
                 if (base_.read) base_.read(it->src_offset + rel, target, seg_len);

@@ -180,6 +180,7 @@ bool image_rel(const std::string& guest, std::string& rel) {
 // Callers hold g_fs.
 std::vector<fs::path> g_mod_roots;  // low priority first
 std::shared_ptr<modloader::VirtualCpk> g_virtual_patch1;
+std::shared_ptr<modloader::VirtualCpk> g_virtual_data_e;
 const nxi::GameImage::Entry kModDir{0, 0, true};
 
 bool is_patch1_rel(const std::string& rel) {
@@ -200,6 +201,21 @@ bool guest_is_rom_patch1(const std::string& guest) {
     std::string rest = guest.substr(colon + 1);
     while (!rest.empty() && (rest[0] == '/' || rest[0] == '\\')) rest.erase(0, 1);
     return is_patch1_rel(rest);
+}
+
+bool guest_is_rom_data_e(const std::string& guest) {
+    auto colon = guest.find(':');
+    if (colon == std::string::npos) return false;
+    std::string m = guest.substr(0, colon);
+    if (m != "rom" && !g_image_mounts.count(m)) return false;
+    std::string rest = guest.substr(colon + 1);
+    while (!rest.empty() && (rest[0] == '/' || rest[0] == '\\')) rest.erase(0, 1);
+    if (rest.size() != 10) return false;
+    const char* want = "data_e.cpk";
+    for (size_t i = 0; i < 10; i++) {
+        if (char(std::tolower(static_cast<unsigned char>(rest[i]))) != want[i]) return false;
+    }
+    return true;
 }
 
 fs::path find_case_insensitive(const fs::path& base, const std::string& rel) {
@@ -270,6 +286,9 @@ void scan_mods() {
     auto packages = modloader::scan_all_mods(data_root());
     std::vector<modloader::LooseFile> loose_low_to_high;
     std::vector<fs::path> extra_cpks_low_to_high;
+    std::vector<modloader::LooseFile> p4g_data_e_low_to_high;
+    std::vector<modloader::LooseFile> p4g_init_free_low_to_high;
+    std::vector<fs::path> p4g_tbp_low_to_high;
     // Iterate from lowest priority to highest priority so higher-priority mods sit at the back of g_mod_roots & loose list
     for (auto it = packages.rbegin(); it != packages.rend(); ++it) {
         if (!it->enabled) {
@@ -279,9 +298,13 @@ void scan_mods() {
         for (const auto& rr : it->romfs_roots) found.push_back(rr);
         extra_cpks_low_to_high.insert(extra_cpks_low_to_high.end(), it->mod_cpks.begin(), it->mod_cpks.end());
         loose_low_to_high.insert(loose_low_to_high.end(), it->loose_cpk_files.begin(), it->loose_cpk_files.end());
-        log("fs: mod active: %s (%zu loose CPK files, %zu packed CPKs, %zu RomFS roots, %zu ExeFS patches)",
-            it->id.c_str(), it->loose_cpk_files.size(), it->mod_cpks.size(), it->romfs_roots.size(),
-            it->exefs_patches.size());
+        p4g_data_e_low_to_high.insert(p4g_data_e_low_to_high.end(), it->p4g_data_e_files.begin(), it->p4g_data_e_files.end());
+        p4g_init_free_low_to_high.insert(p4g_init_free_low_to_high.end(), it->p4g_init_free_files.begin(), it->p4g_init_free_files.end());
+        p4g_tbp_low_to_high.insert(p4g_tbp_low_to_high.end(), it->p4g_tbp_files.begin(), it->p4g_tbp_files.end());
+        log("fs: mod active: %s (%zu loose CPK, %zu data_e, %zu init_free, %zu tbp, %zu packed CPK, %zu RomFS roots, %zu ExeFS patches)",
+            it->id.c_str(), it->loose_cpk_files.size(), it->p4g_data_e_files.size(),
+            it->p4g_init_free_files.size(), it->p4g_tbp_files.size(), it->mod_cpks.size(),
+            it->romfs_roots.size(), it->exefs_patches.size());
     }
 
     g_mod_roots = std::move(found);
@@ -326,6 +349,52 @@ void scan_mods() {
                 double(g_virtual_patch1->size()) / (1024.0 * 1024.0));
         } else {
             log("fs: Aemulus virtual PATCH1.CPK build failed: %s", verr.c_str());
+        }
+    }
+
+    if (!p4g_data_e_low_to_high.empty() || !p4g_init_free_low_to_high.empty() || !p4g_tbp_low_to_high.empty()) {
+        modloader::BaseCpkSource base_src;
+        bool has_base = false;
+        fs::path packed_data_e = mod_file("data_e.cpk");
+        if (packed_data_e.empty()) {
+            fs::path ext_data_e = romfs_root() / "data_e.cpk";
+            if (fs::is_regular_file(ext_data_e, ec)) packed_data_e = ext_data_e;
+        }
+        if (!packed_data_e.empty() && fs::is_regular_file(packed_data_e, ec)) {
+            uint64_t fsz = uint64_t(fs::file_size(packed_data_e, ec));
+            std::string host_p = utf8(packed_data_e);
+            base_src.size = fsz;
+            base_src.read = [host_p](uint64_t off, void* dst, uint64_t len) -> uint64_t {
+                FILE* f = plat::fopen_utf8(host_p, "rb");
+                if (!f) return 0;
+                uint64_t n = plat::read_at(f, int64_t(off), dst, len);
+                std::fclose(f);
+                return n;
+            };
+            has_base = true;
+        } else if (game_image()) {
+            if (const nxi::GameImage::Entry* pe = game_image()->find("data_e.cpk"); pe && !pe->dir) {
+                base_src.size = pe->size;
+                base_src.read = [pe](uint64_t off, void* dst, uint64_t len) -> uint64_t {
+                    return game_image()->read(*pe, off, dst, len);
+                };
+                has_base = true;
+            }
+        }
+        if (has_base) {
+            std::string derr;
+            g_virtual_data_e = modloader::VirtualCpk::build_p4g_data_e(
+                base_src, p4g_data_e_low_to_high, p4g_init_free_low_to_high, p4g_tbp_low_to_high, derr);
+            if (g_virtual_data_e) {
+                active_cpk_overrides += g_virtual_data_e->loose_override_count();
+                log("fs: P4G virtual data_e.cpk mounted: %zu total entries (%zu overrides, %.2f MiB)",
+                    g_virtual_data_e->entry_count(), g_virtual_data_e->loose_override_count(),
+                    double(g_virtual_data_e->size()) / (1024.0 * 1024.0));
+            } else {
+                log("fs: P4G virtual data_e.cpk build failed: %s", derr.c_str());
+            }
+        } else {
+            log("fs: P4G virtual data_e.cpk skipped: base data_e.cpk not found");
         }
     }
 
@@ -473,7 +542,7 @@ void CreateDirectory(CPU& c) {
 void GetEntryType(CPU& c) {  // (DirectoryEntryType* out, path)
     std::lock_guard lk(g_fs);
     std::string guest = cstr(c.x[1]);
-    if (g_virtual_patch1 && guest_is_rom_patch1(guest)) {
+    if ((g_virtual_patch1 && guest_is_rom_patch1(guest)) || (g_virtual_data_e && guest_is_rom_data_e(guest))) {
         st<uint32_t>(c.x[0], 1);
         c.x[0] = kOk;
         return;
@@ -508,6 +577,16 @@ void GetEntryType(CPU& c) {  // (DirectoryEntryType* out, path)
 void OpenFile(CPU& c) {  // (FileHandle* out, path, int mode: 1 read, 2 write, 4 append)
     std::lock_guard lk(g_fs);
     std::string guest = cstr(c.x[1]);
+    if (g_virtual_data_e && guest_is_rom_data_e(guest)) {
+        uint64_t h = g_next++;
+        g_files[h] = std::make_shared<File>(g_virtual_data_e, guest);
+        st<uint64_t>(c.x[0], h);
+        note_open("OpenFile", guest, "ok (virtual P4G data_e.cpk)");
+        log("fs: OpenFile(%s) -> virtual P4G data_e.cpk (%zu entries)",
+            guest.c_str(), g_virtual_data_e->entry_count());
+        c.x[0] = kOk;
+        return;
+    }
     if (g_virtual_patch1 && guest_is_rom_patch1(guest)) {
         uint64_t h = g_next++;
         g_files[h] = std::make_shared<File>(g_virtual_patch1, guest);
