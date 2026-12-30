@@ -350,16 +350,10 @@ class Launcher : ComponentActivity() {
             0, isSwitch = true, switchOnValue = "1"
         ),
         OptionDef(
-            "NX_HUD_1080", "Interface",
-            listOf("0", "1"),
-            listOf("720p (faster)", "1080p (sharp text)"),
-            0
-        ),
-        OptionDef(
             "GRAPHICS", "Graphics",
             listOf("low", "medium", "high"),
             listOf("Low", "Medium", "High"),
-            0
+            1
         ),
         OptionDef(
             "NX_FPS_CAP", "Frame rate",
@@ -423,30 +417,6 @@ class Launcher : ComponentActivity() {
         ),
         OptionDef(
             "NX_CAMERA_SENSITIVITY", "Touch camera sensitivity",
-            listOf("50", "75", "100", "125", "150", "200", "250"),
-            listOf("50%", "75%", "100%", "125%", "150%", "200%", "250%"),
-            2
-        ),
-        OptionDef(
-            "NX_MOTION_ENABLE", "Six-axis motion",
-            listOf("0", "1"), listOf("Off", "On"),
-            1, isSwitch = true, switchOnValue = "1",
-            subtitleEn = "Enable six-axis gyroscope and accelerometer input"
-        ),
-        OptionDef(
-            "NX_MOTION_SOURCE", "Motion input source",
-            listOf("0", "1", "2", "3"),
-            listOf(
-                "Auto\n(Controller → Device)",
-                "Device sensors\n(Gyro + Accel)",
-                "Bluetooth\nController gyro",
-                "Virtual\n(Stick / Touch drag)"
-            ),
-            0,
-            columnsPerRow = 2
-        ),
-        OptionDef(
-            "NX_MOTION_SENSITIVITY", "Motion sensitivity",
             listOf("50", "75", "100", "125", "150", "200", "250"),
             listOf("50%", "75%", "100%", "125%", "150%", "200%", "250%"),
             2
@@ -586,13 +556,12 @@ class Launcher : ComponentActivity() {
     }
 
     private val displayOptionKeys = listOf(
-        "RESOLUTION", "NX_HUD_1080", "GRAPHICS", "NX_FPS_CAP", "NX_SHADOWS",
+        "RESOLUTION", "GRAPHICS", "NX_FPS_CAP", "NX_SHADOWS",
         "NX_STRETCH", "NX_SHOW_FPS", "NX_HUD_POS"
     )
     private val controlsOptionKeys = listOf(
         "NX_TOUCH_HIDE", "NX_TOUCH_SIZE", "NX_TOUCH_OPACITY",
-        "NX_STICK_SENSITIVITY", "NX_CAMERA_SENSITIVITY", "NX_GAMEPAD_LAYOUT",
-        "NX_MOTION_ENABLE", "NX_MOTION_SOURCE", "NX_MOTION_SENSITIVITY"
+        "NX_STICK_SENSITIVITY", "NX_CAMERA_SENSITIVITY", "NX_GAMEPAD_LAYOUT"
     )
 
     private fun resetSettingsRoute(route: SettingsRoute) {
@@ -2599,7 +2568,7 @@ class Launcher : ComponentActivity() {
                                                 )
                                             }
 
-                                            item { SectionHeader("Controls & Motion") }
+                                            item { SectionHeader("Controls") }
                                             item(key = "settings_touch_show") {
                                                 OptionSegmentedRow(
                                                     key = "NX_TOUCH_SHOW",
@@ -2611,22 +2580,10 @@ class Launcher : ComponentActivity() {
                                                 )
                                             }
                                             item(key = "settings_controls_nav") {
-                                                val srcLabel = when (optionValue("NX_MOTION_SOURCE")) {
-                                                    "1" -> "Device"
-                                                    "2" -> "Bluetooth"
-                                                    "3" -> "Virtual"
-                                                    else -> "Auto"
-                                                }
-                                                val sensLabel = optionLabel("NX_MOTION_SENSITIVITY")
-                                                val motionSummary = if (motionOn) {
-                                                    "$srcLabel · $sensLabel sensitivity"
-                                                } else {
-                                                    "Touch layout · Motion off"
-                                                }
                                                 SegmentedActionRow(
-                                                    icon = Icons.Rounded.Sensors,
-                                                    title = "Touch & Six-axis motion",
-                                                    subtitle = motionSummary,
+                                                    icon = Icons.Rounded.Gamepad,
+                                                    title = "Touch & Gamepad",
+                                                    subtitle = "Layout, opacity, sensitivity",
                                                     showChevron = true,
                                                     onRowClick = { onSettingsRouteChange(SettingsRoute.CONTROLS) },
                                                     index = 1,
@@ -2676,19 +2633,16 @@ class Launcher : ComponentActivity() {
                                         SettingsRoute.DISPLAY -> {
                                             item { SectionHeader("Output", topPadding = 6.dp) }
                                             item(key = "sub_res") {
-                                                OptionSegmentedRow("RESOLUTION", Icons.Rounded.AspectRatio, enabled = storageGranted, index = 0, count = 5)
-                                            }
-                                            item(key = "sub_hud") {
-                                                OptionSegmentedRow("NX_HUD_1080", Icons.Rounded.Tv, enabled = storageGranted, index = 1, count = 5)
+                                                OptionSegmentedRow("RESOLUTION", Icons.Rounded.AspectRatio, enabled = storageGranted, index = 0, count = 4)
                                             }
                                             item(key = "sub_gfx") {
-                                                OptionSegmentedRow("GRAPHICS", Icons.Rounded.HighQuality, titleOverride = "Graphics quality", enabled = storageGranted, index = 2, count = 5)
+                                                OptionSegmentedRow("GRAPHICS", Icons.Rounded.HighQuality, titleOverride = "Graphics quality", enabled = storageGranted, index = 1, count = 4)
                                             }
                                             item(key = "sub_fps") {
-                                                OptionSegmentedRow("NX_FPS_CAP", Icons.Rounded.Speed, enabled = storageGranted, index = 3, count = 5)
+                                                OptionSegmentedRow("NX_FPS_CAP", Icons.Rounded.Speed, enabled = storageGranted, index = 2, count = 4)
                                             }
                                             item(key = "sub_shadows") {
-                                                OptionSegmentedRow("NX_SHADOWS", Icons.Rounded.BrightnessMedium, enabled = storageGranted, index = 4, count = 5)
+                                                OptionSegmentedRow("NX_SHADOWS", Icons.Rounded.BrightnessMedium, enabled = storageGranted, index = 3, count = 4)
                                             }
                                             item { SectionHeader("Effects & Performance") }
                                             item(key = "sub_stretch") {
@@ -2744,44 +2698,6 @@ class Launcher : ComponentActivity() {
                                             item { SectionHeader("Gamepad") }
                                             item(key = "sub_gamepad_layout") {
                                                 OptionSegmentedRow("NX_GAMEPAD_LAYOUT", Icons.Rounded.SportsEsports, enabled = storageGranted, index = 0, count = 1)
-                                            }
-                                            item { SectionHeader("Six-axis motion") }
-                                            item(key = "sub_motion_enable") {
-                                                OptionSegmentedRow("NX_MOTION_ENABLE", Icons.Rounded.Sensors, enabled = storageGranted, index = 0, count = 4)
-                                            }
-                                            item(key = "sub_motion_source") {
-                                                OptionSegmentedRow(
-                                                    key = "NX_MOTION_SOURCE",
-                                                    icon = Icons.Rounded.Tune,
-                                                    labelsOverride = listOf(
-                                                        "Auto (Controller → Device)",
-                                                        "Device sensors (Gyro + Accel)",
-                                                        "Bluetooth controller gyro",
-                                                        "Virtual (Stick / Touch drag)"
-                                                    ),
-                                                    enabled = storageGranted && motionOn,
-                                                    index = 1,
-                                                    count = 4
-                                                )
-                                            }
-                                            item(key = "sub_motion_sens") {
-                                                OptionSegmentedRow("NX_MOTION_SENSITIVITY", Icons.Rounded.Speed, enabled = storageGranted && motionOn, index = 2, count = 4)
-                                            }
-                                            item(key = "sub_motion_cal") {
-                                                SegmentedActionRow(
-                                                    icon = Icons.Rounded.MyLocation,
-                                                    title = "Calibrate & recenter gyro",
-                                                    subtitle = "Place device still · L3+R3 recenters in-game",
-                                                    primaryLabel = if (calibratingMotion) "Calibrating…" else "Calibrate",
-                                                    primaryEnabled = storageGranted && motionOn && !calibratingMotion,
-                                                    onPrimaryClick = { calibrateMotionGyro() },
-                                                    secondaryLabel = "Reset",
-                                                    secondaryEnabled = storageGranted && motionOn && !calibratingMotion,
-                                                    onSecondaryClick = { resetMotionCalibration() },
-                                                    enabled = storageGranted && motionOn,
-                                                    index = 3,
-                                                    count = 4
-                                                )
                                             }
                                         }
                                         SettingsRoute.DATA -> {
@@ -3523,7 +3439,6 @@ class Launcher : ComponentActivity() {
                 config["NX_MAX_ANISO"] = "4"
             }
         }
-        config.remove("NX_ULTRAWIDE")
         writeConfig(File(dataDir(), "config.txt"), config)
     }
 

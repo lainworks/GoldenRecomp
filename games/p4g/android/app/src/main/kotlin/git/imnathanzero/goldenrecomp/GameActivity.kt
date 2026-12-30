@@ -968,7 +968,7 @@ class GameActivity : NativeActivity(), LifecycleOwner, ViewModelStoreOwner, Save
                                 )
                             }
 
-                            SectionHeader("Controls & motion", topPadding = 16.dp, bottomPadding = 6.dp)
+                            SectionHeader("Controls", topPadding = 16.dp, bottomPadding = 6.dp)
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 SegmentedSwitchRow(
                                     icon = Icons.Outlined.Gamepad,
@@ -1199,46 +1199,6 @@ class GameActivity : NativeActivity(), LifecycleOwner, ViewModelStoreOwner, Save
                                             } else {
                                                 MaterialTheme.colorScheme.onSurface
                                             },
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    shape = tileShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
-                                        .clip(tileShape)
-                                        .clickable {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            runBridge("recenterGyro") { GameBridge.nativeRecenterGyro() }
-                                            Toast.makeText(
-                                                this@GameActivity,
-                                                "Gyro recentered",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(horizontal = 8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.MyLocation,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(5.dp))
-                                        Text(
-                                            text = "Recenter",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             softWrap = false
                                         )
