@@ -312,6 +312,19 @@ void IsVibrationPermitted(CPU& c) { c.x[0] = vibration_permitted() ? 1 : 0; }
 // -> bool. Everything else succeeds with no output (the npad itself is HLE above).
 ServiceRegistrar r_hid("hid", [] {
     auto s = std::make_shared<Service>("hid");
+    s->cmds[0] = [](IpcCtx& c) {  // CreateAppletResource
+        auto resource = std::make_shared<Service>("IAppletResource");
+        resource->cmds[0] = [](IpcCtx& rc) {  // GetSharedMemoryHandle
+            static auto memory = make_shared_memory("hid", 0x40000);
+            uint32_t handle = handle_add(memory);
+            rc.out_copy.push_back(handle);
+            log("hid: GetSharedMemoryHandle -> %u", handle);
+            return 0u;
+        };
+        c.push_object(resource);
+        log("hid: CreateAppletResource");
+        return 0u;
+    };
     s->cmds[201] = [](IpcCtx& c) {  // SendVibrationValue
         NX_VIB_FIRST_CALL("hid 201 SendVibrationValue");
         if (c.in_size >= 20) send_values(reinterpret_cast<uint64_t>(c.in), reinterpret_cast<uint64_t>(c.in + 4), 1);
