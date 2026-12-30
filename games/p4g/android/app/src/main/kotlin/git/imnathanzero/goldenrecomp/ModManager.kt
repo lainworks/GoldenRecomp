@@ -32,9 +32,9 @@ object ModManager {
         "PATCH1.CPK"
     )
 
-    private val P5R_ASSET_DIRS = setOf(
+    private val GAME_ASSET_DIRS = setOf(
         "BATTLE", "BTL", "BUSTUP", "BUTTON", "CALENDAR", "CAMERA", "CAMP",
-        "COMBINE", "COMMUNITY", "CUTIN", "DEVICE", "EFFECT", "ENV", "EVENT",
+        "COMBINE", "COMMUNITY", "CUTIN", "DATA_E", "DEVICE", "EFFECT", "ENV", "EVENT",
         "EVENT_DATA", "EVTCMR", "FACILITY", "FIELD", "FLSBACK", "FONT", "FTD",
         "GAME", "IMAGE", "INIT", "LICENSE", "MESSAGE", "MSG", "MINIGAME",
         "MISC", "MISSION", "MODEL", "MOVIE", "MYPALACE", "NETWORK", "RESIDENT",
@@ -67,7 +67,7 @@ object ModManager {
         fun summaryLine(): String {
             val parts = ArrayList<String>(4)
             if (looseCpkFiles > 0) {
-                parts.add(if (looseCpkFiles == 1) "1 Aemulus CPK file" else "$looseCpkFiles Aemulus CPK files")
+                parts.add(if (looseCpkFiles == 1) "1 CPK override file" else "$looseCpkFiles CPK override files")
             }
             if (romfsFiles > 0) {
                 parts.add(if (romfsFiles == 1) "1 RomFS file" else "$romfsFiles RomFS files")
@@ -76,7 +76,7 @@ object ModManager {
                 parts.add(if (exefsPatches == 1) "1 ExeFS patch" else "$exefsPatches ExeFS patches")
             }
             if (parts.isEmpty()) {
-                parts.add("No recognized P5R files found")
+                parts.add("No recognized P4G files found")
             }
             return parts.joinToString(" · ")
         }
@@ -207,12 +207,12 @@ object ModManager {
                     for (rk in (child.listFiles() ?: emptyArray())) {
                         if (!rk.isDirectory || rk.name.startsWith(".")) continue
                         val rup = rk.name.uppercase(Locale.ROOT)
-                        if (CPK_BIND_ROOTS.contains(rup) || P5R_ASSET_DIRS.contains(rup)) {
+                        if (CPK_BIND_ROOTS.contains(rup) || GAME_ASSET_DIRS.contains(rup)) {
                             addRelTree(rk, rup)
                         }
                     }
                 }
-                CPK_BIND_ROOTS.contains(up) || P5R_ASSET_DIRS.contains(up) -> addRelTree(child, up)
+                CPK_BIND_ROOTS.contains(up) || GAME_ASSET_DIRS.contains(up) -> addRelTree(child, up)
             }
         }
         return out
@@ -354,19 +354,20 @@ object ModManager {
         }
         if (entries.isEmpty()) throw IOException("The selected ZIP archive contains no files.")
 
-        // Determine if all entries share a single top-level wrapper folder that is NOT itself a P5R asset/mod keyword.
+        // Determine if all entries share a single top-level wrapper folder that is NOT itself a P4G asset/mod keyword.
         val firstSegs = entries.map { it.substringBefore('/', "") }.toSet()
         val singleRoot = if (firstSegs.size == 1) firstSegs.first() else ""
         val singleUp = singleRoot.uppercase(Locale.ROOT)
         val stripWrapper = singleRoot.isNotEmpty() &&
             entries.all { it.contains('/') } &&
+            singleUp != "P4G" && singleUp != "P4GPC" && singleUp != "P4G64" &&
             singleUp != "P5R" && singleUp != "BIND" &&
             singleUp != "CPK" && singleUp != "ROMFS" && singleUp != "EXEFS" &&
             singleUp != "EXEFS_PATCHES" && singleUp != "P5RESSENTIALS" &&
             singleUp != "P5RPC.MODLOADER" && singleUp != "APP_CONFIG" &&
             !CPK_BIND_ROOTS.contains(singleUp) &&
             !CPK_ARCHIVE_DIRS.contains(singleUp) &&
-            !P5R_ASSET_DIRS.contains(singleUp)
+            !GAME_ASSET_DIRS.contains(singleUp)
 
         val rawName = if (stripWrapper) {
             singleRoot
@@ -474,7 +475,7 @@ object ModManager {
                                         else if (ck.isDirectory && !ck.name.startsWith(".")) looseCpkCount += countLooseFilesRecursive(ck)
                                     }
                                 }
-                                CPK_BIND_ROOTS.contains(pup) || P5R_ASSET_DIRS.contains(pup) -> {
+                                CPK_BIND_ROOTS.contains(pup) || GAME_ASSET_DIRS.contains(pup) -> {
                                     looseCpkCount += countLooseFilesRecursive(pk)
                                 }
                             }
@@ -503,7 +504,7 @@ object ModManager {
                                 else if (pk.isDirectory && plo == "bind") looseCpkCount += countLooseFilesRecursive(pk)
                                 else romfsCount += countRegularFilesRecursive(pk)
                             }
-                        } else if (rk.isDirectory && (CPK_BIND_ROOTS.contains(rup) || P5R_ASSET_DIRS.contains(rup))) {
+                        } else if (rk.isDirectory && (CPK_BIND_ROOTS.contains(rup) || GAME_ASSET_DIRS.contains(rup))) {
                             looseCpkCount += countLooseFilesRecursive(rk)
                         } else {
                             romfsCount += countRegularFilesRecursive(rk)
@@ -533,7 +534,7 @@ object ModManager {
                 lo == "app_config" -> {
                     romfsCount += countRegularFilesRecursive(child)
                 }
-                CPK_ARCHIVE_DIRS.contains(up) || CPK_BIND_ROOTS.contains(up) || P5R_ASSET_DIRS.contains(up) -> {
+                CPK_ARCHIVE_DIRS.contains(up) || CPK_BIND_ROOTS.contains(up) || GAME_ASSET_DIRS.contains(up) -> {
                     looseCpkCount += countLooseFilesRecursive(child)
                 }
             }
