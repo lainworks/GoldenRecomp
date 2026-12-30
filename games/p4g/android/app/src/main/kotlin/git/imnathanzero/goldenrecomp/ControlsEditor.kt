@@ -454,11 +454,11 @@ class ControlsEditor : ComponentActivity() {
                 ctrl.isAppearanceLightStatusBars = !useDark
                 ctrl.isAppearanceLightNavigationBars = !useDark
             }
-            P5rMd3eTheme(themeMode = themeMode) {
+            GoldenTheme(themeMode = themeMode) {
                 BackHandler(enabled = dirty) { showDiscardDialog = true }
 
                 val colorScheme = MaterialTheme.colorScheme
-                val ext = LocalP5rColors.current
+                val ext = LocalGoldenColors.current
                 val canvasDesc = "Touch controls layout canvas"
 
                 Surface(color = colorScheme.surface, modifier = Modifier.fillMaxSize()) {
@@ -772,7 +772,7 @@ class ControlsEditor : ComponentActivity() {
         modifier: Modifier = Modifier
     ) {
         val colorScheme = MaterialTheme.colorScheme
-        val ext = LocalP5rColors.current
+        val ext = LocalGoldenColors.current
         val stickText = "Stick"
 
         Canvas(

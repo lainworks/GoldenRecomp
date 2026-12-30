@@ -196,7 +196,6 @@ class GameActivity : NativeActivity(), LifecycleOwner, ViewModelStoreOwner, Save
     private var hudPos by mutableStateOf("tl")
     private var targetFps by mutableIntStateOf(30)
     private var fsrOn by mutableStateOf(false)
-    private var bloomOn by mutableStateOf(true)
     private var touchShowOn by mutableStateOf(true)
     private var touchOpacity by mutableFloatStateOf(85f)
     private var audioMuted by mutableStateOf(false)
@@ -233,7 +232,7 @@ class GameActivity : NativeActivity(), LifecycleOwner, ViewModelStoreOwner, Save
             setViewTreeSavedStateRegistryOwner(this@GameActivity)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                P5rMd3eTheme(themeMode = AppThemeMode.DARK) {
+                GoldenTheme(themeMode = AppThemeMode.DARK) {
                     GameOverlay()
                 }
             }
@@ -285,7 +284,7 @@ class GameActivity : NativeActivity(), LifecycleOwner, ViewModelStoreOwner, Save
             setViewTreeSavedStateRegistryOwner(this@GameActivity)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                P5rMd3eTheme(themeMode = AppThemeMode.DARK) {
+                GoldenTheme(themeMode = AppThemeMode.DARK) {
                     if (!menuOpen && !editingControls) {
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                             val density = LocalDensity.current
@@ -586,7 +585,6 @@ class GameActivity : NativeActivity(), LifecycleOwner, ViewModelStoreOwner, Save
         hudPos = cfg["NX_HUD_POS"] ?: "tl"
         targetFps = if (cfg["NX_FPS_CAP"] == "60") 60 else 30
         fsrOn = cfg["NX_FSR"] == "1"
-        bloomOn = cfg["NX_DISABLE_BLOOM"] != "1"
         touchShowOn = cfg["NX_TOUCH_SHOW"] != "0"
         touchOpacity = (cfg["NX_TOUCH_OPACITY"]?.toIntOrNull() ?: 85).coerceIn(10, 100).toFloat()
         refreshBattery()
@@ -670,7 +668,7 @@ class GameActivity : NativeActivity(), LifecycleOwner, ViewModelStoreOwner, Save
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun GameOverlay() {
-        val ext = LocalP5rColors.current
+        val ext = LocalGoldenColors.current
         val version = remember { appVersionName() }
         val scrollState = rememberScrollState()
         val haptic = LocalHapticFeedback.current

@@ -50,7 +50,7 @@ enum class AppThemeMode(val prefValue: String) {
 }
 
 @Immutable
-data class P5rExtendedColors(
+data class GoldenExtendedColors(
     val isDark: Boolean,
     val vividPrimary: Color,
     val onVividPrimary: Color,
@@ -64,8 +64,8 @@ data class P5rExtendedColors(
     val warnFg: Color,
     val heroSlash: Color,
     val heroSlashSecondary: Color,
-    val heroCrimsonStart: Color,
-    val heroCrimsonEnd: Color,
+    val heroGoldStart: Color,
+    val heroGoldEnd: Color,
     val heroFabBg: Color,
     val heroSubtitleFg: Color,
     val heroStatusFg: Color,
@@ -76,31 +76,31 @@ data class P5rExtendedColors(
     val heroButtonFg: Color,
 )
 
-object P5rColors {
-    // Dark fallback palette: Deep Dark Slate + Pastel Cyan-Teal
-    val Surface = Color(0xFF111415)
-    val SurfaceLow = Color(0xFF171B1D)
-    val SurfaceContainer = Color(0xFF1E2325)
-    val SurfaceHigh = Color(0xFF262C2E)
-    val SurfaceHighest = Color(0xFF30373A)
+object GoldenColors {
+    // Dark fallback palette: Midnight Channel Obsidian + Golden TV Amber
+    val Surface = Color(0xFF13120E)
+    val SurfaceLow = Color(0xFF1A1812)
+    val SurfaceContainer = Color(0xFF221F17)
+    val SurfaceHigh = Color(0xFF2B271D)
+    val SurfaceHighest = Color(0xFF363124)
 
-    val Primary = Color(0xFF80D4DF)
-    val OnPrimary = Color(0xFF00363D)
-    val PrimaryContainer = Color(0xFF004F58)
-    val OnPrimaryContainer = Color(0xFFA6EEFA)
-    val VividPrimary = Color(0xFF006874)
-    val ProgressAccentDark = Color(0xFF80D4DF)
+    val Primary = Color(0xFFF4C430)
+    val OnPrimary = Color(0xFF1C1500)
+    val PrimaryContainer = Color(0xFF4F3E00)
+    val OnPrimaryContainer = Color(0xFFFFE999)
+    val VividPrimary = Color(0xFFD4A017)
+    val ProgressAccentDark = Color(0xFFF4C430)
 
-    val Secondary = Color(0xFFB1CBD0)
-    val OnSecondary = Color(0xFF1C3438)
-    val SecondaryContainer = Color(0xFF334B4F)
-    val OnSecondaryContainer = Color(0xFFCDE7EC)
+    val Secondary = Color(0xFFD2C49A)
+    val OnSecondary = Color(0xFF241E0A)
+    val SecondaryContainer = Color(0xFF463D22)
+    val OnSecondaryContainer = Color(0xFFEEE2B8)
 
-    val OnSurface = Color(0xFFE1E3E4)
-    val OnSurfaceVariant = Color(0xFFBFC8CA)
-    val DisabledText = Color(0xFF939C9E)
-    val Outline = Color(0xFF899294)
-    val OutlineVariant = Color(0xFF6E7779)
+    val OnSurface = Color(0xFFEAE5D7)
+    val OnSurfaceVariant = Color(0xFFCCC6B5)
+    val DisabledText = Color(0xFF9C9686)
+    val Outline = Color(0xFF938D7D)
+    val OutlineVariant = Color(0xFF6B6558)
 
     val ReadyBg = Color(0xFF143822)
     val ReadyFg = Color(0xFFB8F3C8)
@@ -109,29 +109,29 @@ object P5rColors {
     val WarnBg = Color(0xFF53181D)
     val WarnFg = Color(0xFFFFDAD8)
 
-    // Light fallback palette: Crisp Slate-White + Cyan-Teal
-    val LightSurface = Color(0xFFF6FAFB)
-    val LightSurfaceLow = Color(0xFFF0F4F5)
-    val LightSurfaceContainer = Color(0xFFE9EEF0)
-    val LightSurfaceHigh = Color(0xFFE2E8EA)
-    val LightSurfaceHighest = Color(0xFFDADFE2)
+    // Light fallback palette: Warm Paper + Deep Amber
+    val LightSurface = Color(0xFFFAF7EE)
+    val LightSurfaceLow = Color(0xFFF4F0E4)
+    val LightSurfaceContainer = Color(0xFFEDE8D9)
+    val LightSurfaceHigh = Color(0xFFE5DFCE)
+    val LightSurfaceHighest = Color(0xFFDCD6C3)
 
-    val LightPrimary = Color(0xFF006874)
+    val LightPrimary = Color(0xFF7A5900)
     val LightOnPrimary = Color(0xFFFFFFFF)
-    val LightPrimaryContainer = Color(0xFFA6EEFA)
-    val LightOnPrimaryContainer = Color(0xFF001F24)
-    val LightVividPrimary = Color(0xFF006874)
+    val LightPrimaryContainer = Color(0xFFFFE999)
+    val LightOnPrimaryContainer = Color(0xFF261900)
+    val LightVividPrimary = Color(0xFF7A5900)
 
-    val LightSecondary = Color(0xFF4A6267)
+    val LightSecondary = Color(0xFF635A3D)
     val LightOnSecondary = Color(0xFFFFFFFF)
-    val LightSecondaryContainer = Color(0xFFCDE7EC)
-    val LightOnSecondaryContainer = Color(0xFF051F23)
+    val LightSecondaryContainer = Color(0xFFEBDFB9)
+    val LightOnSecondaryContainer = Color(0xFF201A05)
 
-    val LightOnSurface = Color(0xFF171C1E)
-    val LightOnSurfaceVariant = Color(0xFF3F484A)
-    val LightDisabledText = Color(0xFF5D6668)
-    val LightOutline = Color(0xFF5E6769)
-    val LightOutlineVariant = Color(0xFF6F787A)
+    val LightOnSurface = Color(0xFF1D1B14)
+    val LightOnSurfaceVariant = Color(0xFF4A4638)
+    val LightDisabledText = Color(0xFF6A6454)
+    val LightOutline = Color(0xFF6B6555)
+    val LightOutlineVariant = Color(0xFF7A7362)
 
     val LightReadyBg = Color(0xFFC9EFD1)
     val LightReadyFg = Color(0xFF0E3C19)
@@ -140,126 +140,126 @@ object P5rColors {
     val LightWarnBg = Color(0xFFFFDAD8)
     val LightWarnFg = Color(0xFF5E0B12)
 
-    // Locked Persona Crimson Hero Tokens (invariant across Monet wallpapers)
-    val HeroCrimsonStart = Color(0xFF8E0012)
-    val HeroCrimsonEnd = Color(0xFFC8001A)
-    val HeroFabBg = Color(0xFFD91E2A)
-    val HeroSlash = Color(0x38FF4D5E)
+    // Locked Golden TV Hero Tokens (invariant across Monet wallpapers, WCAG AA checked on dark obsidian/gold)
+    val HeroGoldStart = Color(0xFF2A2104)
+    val HeroGoldEnd = Color(0xFF5A4306)
+    val HeroFabBg = Color(0xFFF4C430)
+    val HeroSlash = Color(0x38F4C430)
     val HeroSlashSecondary = Color(0x26FFFFFF)
-    val HeroSubtitleFg = Color(0xFFFFD6DA)
-    val HeroStatusFg = Color(0xFFFFE5E8)
-    val HeroBadgeBg = Color(0x2EFFFFFF)
-    val HeroChipBg = Color(0x24FFFFFF)
-    val HeroChipBorder = Color(0x3DFFFFFF)
-    val HeroButtonBg = Color(0xFFFFF1F2)
-    val HeroButtonFg = Color(0xFF7D000E)
+    val HeroSubtitleFg = Color(0xFFFFE999)
+    val HeroStatusFg = Color(0xFFFFF4CC)
+    val HeroBadgeBg = Color(0x331C1500)
+    val HeroChipBg = Color(0x471C1500)
+    val HeroChipBorder = Color(0x66F4C430)
+    val HeroButtonBg = Color(0xFFF4C430)
+    val HeroButtonFg = Color(0xFF1C1500)
 }
 
-internal val DarkExtendedColors = P5rExtendedColors(
+internal val DarkExtendedColors = GoldenExtendedColors(
     isDark = true,
-    vividPrimary = P5rColors.VividPrimary,
+    vividPrimary = GoldenColors.VividPrimary,
     onVividPrimary = Color.White,
-    progressAccent = P5rColors.ProgressAccentDark,
-    disabledText = P5rColors.DisabledText,
-    readyBg = P5rColors.ReadyBg,
-    readyFg = P5rColors.ReadyFg,
-    infoBg = P5rColors.InfoBg,
-    infoFg = P5rColors.InfoFg,
-    warnBg = P5rColors.WarnBg,
-    warnFg = P5rColors.WarnFg,
-    heroSlash = P5rColors.HeroSlash,
-    heroSlashSecondary = P5rColors.HeroSlashSecondary,
-    heroCrimsonStart = P5rColors.HeroCrimsonStart,
-    heroCrimsonEnd = P5rColors.HeroCrimsonEnd,
-    heroFabBg = P5rColors.HeroFabBg,
-    heroSubtitleFg = P5rColors.HeroSubtitleFg,
-    heroStatusFg = P5rColors.HeroStatusFg,
-    heroBadgeBg = P5rColors.HeroBadgeBg,
-    heroChipBg = P5rColors.HeroChipBg,
-    heroChipBorder = P5rColors.HeroChipBorder,
-    heroButtonBg = P5rColors.HeroButtonBg,
-    heroButtonFg = P5rColors.HeroButtonFg,
+    progressAccent = GoldenColors.ProgressAccentDark,
+    disabledText = GoldenColors.DisabledText,
+    readyBg = GoldenColors.ReadyBg,
+    readyFg = GoldenColors.ReadyFg,
+    infoBg = GoldenColors.InfoBg,
+    infoFg = GoldenColors.InfoFg,
+    warnBg = GoldenColors.WarnBg,
+    warnFg = GoldenColors.WarnFg,
+    heroSlash = GoldenColors.HeroSlash,
+    heroSlashSecondary = GoldenColors.HeroSlashSecondary,
+    heroGoldStart = GoldenColors.HeroGoldStart,
+    heroGoldEnd = GoldenColors.HeroGoldEnd,
+    heroFabBg = GoldenColors.HeroFabBg,
+    heroSubtitleFg = GoldenColors.HeroSubtitleFg,
+    heroStatusFg = GoldenColors.HeroStatusFg,
+    heroBadgeBg = GoldenColors.HeroBadgeBg,
+    heroChipBg = GoldenColors.HeroChipBg,
+    heroChipBorder = GoldenColors.HeroChipBorder,
+    heroButtonBg = GoldenColors.HeroButtonBg,
+    heroButtonFg = GoldenColors.HeroButtonFg,
 )
 
-internal val LightExtendedColors = P5rExtendedColors(
+internal val LightExtendedColors = GoldenExtendedColors(
     isDark = false,
-    vividPrimary = P5rColors.LightVividPrimary,
+    vividPrimary = GoldenColors.LightVividPrimary,
     onVividPrimary = Color.White,
-    progressAccent = P5rColors.LightVividPrimary,
-    disabledText = P5rColors.LightDisabledText,
-    readyBg = P5rColors.LightReadyBg,
-    readyFg = P5rColors.LightReadyFg,
-    infoBg = P5rColors.LightInfoBg,
-    infoFg = P5rColors.LightInfoFg,
-    warnBg = P5rColors.LightWarnBg,
-    warnFg = P5rColors.LightWarnFg,
-    heroSlash = P5rColors.HeroSlash,
-    heroSlashSecondary = P5rColors.HeroSlashSecondary,
-    heroCrimsonStart = P5rColors.HeroCrimsonStart,
-    heroCrimsonEnd = P5rColors.HeroCrimsonEnd,
-    heroFabBg = P5rColors.HeroFabBg,
-    heroSubtitleFg = P5rColors.HeroSubtitleFg,
-    heroStatusFg = P5rColors.HeroStatusFg,
-    heroBadgeBg = P5rColors.HeroBadgeBg,
-    heroChipBg = P5rColors.HeroChipBg,
-    heroChipBorder = P5rColors.HeroChipBorder,
-    heroButtonBg = P5rColors.HeroButtonBg,
-    heroButtonFg = P5rColors.HeroButtonFg,
+    progressAccent = GoldenColors.LightVividPrimary,
+    disabledText = GoldenColors.LightDisabledText,
+    readyBg = GoldenColors.LightReadyBg,
+    readyFg = GoldenColors.LightReadyFg,
+    infoBg = GoldenColors.LightInfoBg,
+    infoFg = GoldenColors.LightInfoFg,
+    warnBg = GoldenColors.LightWarnBg,
+    warnFg = GoldenColors.LightWarnFg,
+    heroSlash = GoldenColors.HeroSlash,
+    heroSlashSecondary = GoldenColors.HeroSlashSecondary,
+    heroGoldStart = GoldenColors.HeroGoldStart,
+    heroGoldEnd = GoldenColors.HeroGoldEnd,
+    heroFabBg = GoldenColors.HeroFabBg,
+    heroSubtitleFg = GoldenColors.HeroSubtitleFg,
+    heroStatusFg = GoldenColors.HeroStatusFg,
+    heroBadgeBg = GoldenColors.HeroBadgeBg,
+    heroChipBg = GoldenColors.HeroChipBg,
+    heroChipBorder = GoldenColors.HeroChipBorder,
+    heroButtonBg = GoldenColors.HeroButtonBg,
+    heroButtonFg = GoldenColors.HeroButtonFg,
 )
 
-val LocalP5rColors = staticCompositionLocalOf { DarkExtendedColors }
+val LocalGoldenColors = staticCompositionLocalOf { DarkExtendedColors }
 
-internal val P5rDarkColorScheme = darkColorScheme(
-    primary = P5rColors.Primary,
-    onPrimary = P5rColors.OnPrimary,
-    primaryContainer = P5rColors.PrimaryContainer,
-    onPrimaryContainer = P5rColors.OnPrimaryContainer,
-    secondary = P5rColors.Secondary,
-    onSecondary = P5rColors.OnSecondary,
-    secondaryContainer = P5rColors.SecondaryContainer,
-    onSecondaryContainer = P5rColors.OnSecondaryContainer,
-    background = P5rColors.Surface,
-    onBackground = P5rColors.OnSurface,
-    surface = P5rColors.Surface,
-    onSurface = P5rColors.OnSurface,
-    surfaceVariant = P5rColors.SurfaceHigh,
-    onSurfaceVariant = P5rColors.OnSurfaceVariant,
+internal val GoldenDarkColorScheme = darkColorScheme(
+    primary = GoldenColors.Primary,
+    onPrimary = GoldenColors.OnPrimary,
+    primaryContainer = GoldenColors.PrimaryContainer,
+    onPrimaryContainer = GoldenColors.OnPrimaryContainer,
+    secondary = GoldenColors.Secondary,
+    onSecondary = GoldenColors.OnSecondary,
+    secondaryContainer = GoldenColors.SecondaryContainer,
+    onSecondaryContainer = GoldenColors.OnSecondaryContainer,
+    background = GoldenColors.Surface,
+    onBackground = GoldenColors.OnSurface,
+    surface = GoldenColors.Surface,
+    onSurface = GoldenColors.OnSurface,
+    surfaceVariant = GoldenColors.SurfaceHigh,
+    onSurfaceVariant = GoldenColors.OnSurfaceVariant,
     surfaceContainerLowest = Color(0xFF0C0E0F),
-    surfaceContainerLow = P5rColors.SurfaceLow,
-    surfaceContainer = P5rColors.SurfaceContainer,
-    surfaceContainerHigh = P5rColors.SurfaceHigh,
-    surfaceContainerHighest = P5rColors.SurfaceHighest,
-    outline = P5rColors.Outline,
-    outlineVariant = P5rColors.OutlineVariant
+    surfaceContainerLow = GoldenColors.SurfaceLow,
+    surfaceContainer = GoldenColors.SurfaceContainer,
+    surfaceContainerHigh = GoldenColors.SurfaceHigh,
+    surfaceContainerHighest = GoldenColors.SurfaceHighest,
+    outline = GoldenColors.Outline,
+    outlineVariant = GoldenColors.OutlineVariant
 )
 
-internal val P5rLightColorScheme = lightColorScheme(
-    primary = P5rColors.LightPrimary,
-    onPrimary = P5rColors.LightOnPrimary,
-    primaryContainer = P5rColors.LightPrimaryContainer,
-    onPrimaryContainer = P5rColors.LightOnPrimaryContainer,
-    secondary = P5rColors.LightSecondary,
-    onSecondary = P5rColors.LightOnSecondary,
-    secondaryContainer = P5rColors.LightSecondaryContainer,
-    onSecondaryContainer = P5rColors.LightOnSecondaryContainer,
-    background = P5rColors.LightSurface,
-    onBackground = P5rColors.LightOnSurface,
-    surface = P5rColors.LightSurface,
-    onSurface = P5rColors.LightOnSurface,
-    surfaceVariant = P5rColors.LightSurfaceHigh,
-    onSurfaceVariant = P5rColors.LightOnSurfaceVariant,
+internal val GoldenLightColorScheme = lightColorScheme(
+    primary = GoldenColors.LightPrimary,
+    onPrimary = GoldenColors.LightOnPrimary,
+    primaryContainer = GoldenColors.LightPrimaryContainer,
+    onPrimaryContainer = GoldenColors.LightOnPrimaryContainer,
+    secondary = GoldenColors.LightSecondary,
+    onSecondary = GoldenColors.LightOnSecondary,
+    secondaryContainer = GoldenColors.LightSecondaryContainer,
+    onSecondaryContainer = GoldenColors.LightOnSecondaryContainer,
+    background = GoldenColors.LightSurface,
+    onBackground = GoldenColors.LightOnSurface,
+    surface = GoldenColors.LightSurface,
+    onSurface = GoldenColors.LightOnSurface,
+    surfaceVariant = GoldenColors.LightSurfaceHigh,
+    onSurfaceVariant = GoldenColors.LightOnSurfaceVariant,
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = P5rColors.LightSurfaceLow,
-    surfaceContainer = P5rColors.LightSurfaceContainer,
-    surfaceContainerHigh = P5rColors.LightSurfaceHigh,
-    surfaceContainerHighest = P5rColors.LightSurfaceHighest,
-    outline = P5rColors.LightOutline,
-    outlineVariant = P5rColors.LightOutlineVariant
+    surfaceContainerLow = GoldenColors.LightSurfaceLow,
+    surfaceContainer = GoldenColors.LightSurfaceContainer,
+    surfaceContainerHigh = GoldenColors.LightSurfaceHigh,
+    surfaceContainerHighest = GoldenColors.LightSurfaceHighest,
+    outline = GoldenColors.LightOutline,
+    outlineVariant = GoldenColors.LightOutlineVariant
 )
 
 private val DisplayFamily = FontFamily.SansSerif
 
-private val P5rExpressiveTypography = Typography(
+private val GoldenTypography = Typography(
     headlineMedium = TextStyle(
         fontFamily = DisplayFamily,
         fontWeight = FontWeight.Bold,
@@ -307,7 +307,7 @@ private val P5rExpressiveTypography = Typography(
     )
 )
 
-private val P5rExpressiveShapes = Shapes(
+private val GoldenShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(16.dp),
@@ -317,7 +317,7 @@ private val P5rExpressiveShapes = Shapes(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun P5rMd3eTheme(
+fun GoldenTheme(
     themeMode: AppThemeMode = AppThemeMode.DARK,
     content: @Composable () -> Unit
 ) {
@@ -330,7 +330,7 @@ fun P5rMd3eTheme(
     val scheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (useDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
-        if (useDark) P5rDarkColorScheme else P5rLightColorScheme
+        if (useDark) GoldenDarkColorScheme else GoldenLightColorScheme
     }
     val baseExtended = if (useDark) DarkExtendedColors else LightExtendedColors
     val extended = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -342,12 +342,12 @@ fun P5rMd3eTheme(
     } else {
         baseExtended
     }
-    CompositionLocalProvider(LocalP5rColors provides extended) {
+    CompositionLocalProvider(LocalGoldenColors provides extended) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
             motionScheme = MotionScheme.expressive(),
-            shapes = P5rExpressiveShapes,
-            typography = P5rExpressiveTypography,
+            shapes = GoldenShapes,
+            typography = GoldenTypography,
             content = content
         )
     }

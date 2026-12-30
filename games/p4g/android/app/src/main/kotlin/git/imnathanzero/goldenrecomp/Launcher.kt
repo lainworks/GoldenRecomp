@@ -364,7 +364,7 @@ class Launcher : ComponentActivity() {
         OptionDef(
             "NX_FPS_CAP", "Frame rate",
             listOf("30", "60"),
-            listOf("30 fps", "60 fps (experimental)"),
+            listOf("30 fps", "60 fps"),
             0
         ),
         OptionDef(
@@ -830,7 +830,7 @@ class Launcher : ComponentActivity() {
                 ctrl.isAppearanceLightStatusBars = !useDark
                 ctrl.isAppearanceLightNavigationBars = !useDark
             }
-            P5rMd3eTheme(themeMode = themeMode) {
+            GoldenTheme(themeMode = themeMode) {
                 LauncherScreen()
             }
         }
@@ -955,7 +955,7 @@ class Launcher : ComponentActivity() {
             if (snackbarMessage == msg) snackbarMessage = null
         }
 
-        val ext = LocalP5rColors.current
+        val ext = LocalGoldenColors.current
 
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
@@ -1377,7 +1377,7 @@ class Launcher : ComponentActivity() {
         onOpenGraphics: () -> Unit,
         onOpenMods: () -> Unit
     ) {
-        val ext = LocalP5rColors.current
+        val ext = LocalGoldenColors.current
         val enabledMods = remember(modList) { modList.count { it.enabled } }
         val fpsLabel = if (optionValue("NX_FPS_CAP") == "60") "60 FPS" else "30 FPS"
         val resLabel = optionLabel("RESOLUTION")
@@ -1400,8 +1400,8 @@ class Launcher : ComponentActivity() {
 
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = Color(0xFF24060A),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+            color = Color(0xFF1F1905),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Box(
@@ -1410,7 +1410,7 @@ class Launcher : ComponentActivity() {
                     .heightIn(min = 172.dp)
                     .background(
                         Brush.linearGradient(
-                            colors = listOf(Color(0xFF24060A), Color(0xFF380810))
+                            colors = listOf(Color(0xFF1F1905), Color(0xFF382A08))
                         )
                     )
             ) {
@@ -1431,8 +1431,8 @@ class Launcher : ComponentActivity() {
                                 .matchParentSize()
                                 .background(
                                     Brush.horizontalGradient(
-                                        0.0f to Color(0xFF24060A).copy(alpha = 0.96f),
-                                        0.45f to Color(0xFF380810).copy(alpha = 0.92f),
+                                        0.0f to Color(0xFF1F1905).copy(alpha = 0.96f),
+                                        0.45f to Color(0xFF382A08).copy(alpha = 0.92f),
                                         0.68f to Color(0xFF380810).copy(alpha = 0.56f),
                                         1.0f to Color(0xFF1A0408).copy(alpha = 0.16f)
                                     )
@@ -1789,7 +1789,7 @@ class Launcher : ComponentActivity() {
     private fun PermissionBannerCard() {
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = LocalP5rColors.current.warnBg,
+            color = LocalGoldenColors.current.warnBg,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1803,7 +1803,7 @@ class Launcher : ComponentActivity() {
                 Text(
                     text = "Grant all-files access first so settings can be saved.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = LocalP5rColors.current.warnFg,
+                    color = LocalGoldenColors.current.warnFg,
                     modifier = Modifier.weight(1f)
                 )
                 FilledTonalButton(
@@ -2193,7 +2193,7 @@ class Launcher : ComponentActivity() {
                                             Text(
                                                 text = "Internal storage/$DATA/mods/",
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = LocalP5rColors.current.disabledText,
+                                                color = LocalGoldenColors.current.disabledText,
                                                 modifier = Modifier.padding(top = 2.dp)
                                             )
                                             Spacer(Modifier.height(14.dp))
@@ -2362,7 +2362,7 @@ class Launcher : ComponentActivity() {
                                         Text(
                                             text = "${sheetMod.conflictCount} file ${if (sheetMod.conflictCount == 1) "conflict" else "conflicts"} with another enabled mod",
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = LocalP5rColors.current.warnFg
+                                            color = LocalGoldenColors.current.warnFg
                                         )
                                     }
                                 }

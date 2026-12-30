@@ -134,7 +134,7 @@ fun StatusPill(
     tone: StatusTone,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalP5rColors.current
+    val ext = LocalGoldenColors.current
     val (bg, fg) = when (tone) {
         StatusTone.READY -> ext.readyBg to ext.readyFg
         StatusTone.WORKING -> ext.infoBg to ext.infoFg
@@ -193,7 +193,7 @@ fun SegmentedSwitchRow(
     switchScale: Float = 1f,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    val ext = LocalP5rColors.current
+    val ext = LocalGoldenColors.current
     val shape = segmentedCardShape(index, count)
     val titleColor = if (enabled) MaterialTheme.colorScheme.onSurface else ext.disabledText
     val subColor = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else ext.disabledText
@@ -263,7 +263,7 @@ fun SegmentedDropdownRow(
     count: Int,
     onSelect: (Int) -> Unit
 ) {
-    val ext = LocalP5rColors.current
+    val ext = LocalGoldenColors.current
     val shape = segmentedCardShape(index, count)
     var expanded by remember { mutableStateOf(false) }
     val titleColor = if (enabled) MaterialTheme.colorScheme.onSurface else ext.disabledText
@@ -390,7 +390,7 @@ fun SegmentedActionRow(
     verticalPadding: Dp = 12.dp,
     horizontalPadding: Dp = 16.dp
 ) {
-    val ext = LocalP5rColors.current
+    val ext = LocalGoldenColors.current
     val shape = segmentedCardShape(index, count)
     val titleColor = if (enabled) MaterialTheme.colorScheme.onSurface else ext.disabledText
     val subColor = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else ext.disabledText
@@ -523,7 +523,7 @@ fun SegmentedModRow(
     dragHandleModifier: Modifier = Modifier,
     isDragging: Boolean = false
 ) {
-    val ext = LocalP5rColors.current
+    val ext = LocalGoldenColors.current
     val shape = if (isDragging) RoundedCornerShape(16.dp) else segmentedCardShape(index, count)
     var showMenu by remember { mutableStateOf(false) }
 
@@ -729,10 +729,11 @@ fun ExpressivePrimaryButton(
     compact: Boolean = false,
     leadingIcon: ImageVector? = null
 ) {
-    val ext = LocalP5rColors.current
+    val ext = LocalGoldenColors.current
     val horizontalPad = if (compact) 14.dp else 20.dp
     val verticalPad = if (compact) 8.dp else 12.dp
-    val minHeight = if (compact) 40.dp else 48.dp
+    // Material rounded glyphs pair with the rounded pill/card geometry across settings and controls.
+    val minHeight = if (compact) 44.dp else 48.dp
     Button(
         onClick = onClick,
         enabled = enabled,
