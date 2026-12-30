@@ -304,6 +304,22 @@ bool touch_stick_side(float x) {
     return sx < 0.5f ? x < 0.5f : x >= 0.5f;
 }
 
+bool touch_left_stick_fixed() {
+    static const bool fixed = [] {
+        const char* e = std::getenv("NX_TOUCH_LEFT_STICK_MODE");
+        return e && std::strcmp(e, "fixed") == 0;
+    }();
+    return fixed;
+}
+
+bool touch_stick_hit(float x, float y, float aspect) {
+    float sx, sy, sr;
+    touch_stick_rest(sx, sy, sr);
+    const float dx = (x - sx) * aspect;
+    const float dy = y - sy;
+    return dx * dx + dy * dy <= sr * sr;
+}
+
 uint64_t touch_stick_full_button() { return layout() ? layout()->stick_full : 0; }
 
 uint64_t touch_hit(float x, float y, float aspect) {
