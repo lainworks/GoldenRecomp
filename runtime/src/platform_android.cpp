@@ -48,6 +48,7 @@
 #include <nx/game.h>
 #include <nx/runtime.h>
 
+#include "android_surface_size.h"
 #include "kernel.h"
 #include "platform.h"
 #include "platform_android.h"
@@ -764,9 +765,9 @@ int vulkan_create_surface(void* instance, void* native_window, uint64_t* surface
     window_size(rw, rh);
     if (win && rw && rh) {
         int32_t cur_w = ANativeWindow_getWidth(win), cur_h = ANativeWindow_getHeight(win);
-        bool portrait = cur_w < cur_h;
-        int32_t bw = int32_t(portrait ? std::min(rw, rh) : std::max(rw, rh));
-        int32_t bh = int32_t(portrait ? std::max(rw, rh) : std::min(rw, rh));
+        AndroidSurfaceSize bs = android_surface_size(cur_w > 0 ? uint32_t(cur_w) : rw,
+                                                     cur_h > 0 ? uint32_t(cur_h) : rh, rw, rh);
+        int32_t bw = int32_t(bs.width), bh = int32_t(bs.height);
         int r_geom = ANativeWindow_setBuffersGeometry(win, bw, bh, 0);
         nx::log("android: setBuffersGeometry %dx%d (screen %dx%d) -> %d", bw, bh, cur_w, cur_h, r_geom);
     }
@@ -881,9 +882,9 @@ void on_cmd(android_app* app, int32_t cmd) {
                 if (rw && rh && app->window) {
                     int32_t sw = ANativeWindow_getWidth(app->window);
                     int32_t sh = ANativeWindow_getHeight(app->window);
-                    bool portrait = sw > 0 && sh > 0 && sw < sh;
-                    int32_t bw = int32_t(portrait ? std::min(rw, rh) : std::max(rw, rh));
-                    int32_t bh = int32_t(portrait ? std::max(rw, rh) : std::min(rw, rh));
+                    AndroidSurfaceSize bs = android_surface_size(sw > 0 ? uint32_t(sw) : rw,
+                                                                 sh > 0 ? uint32_t(sh) : rh, rw, rh);
+                    int32_t bw = int32_t(bs.width), bh = int32_t(bs.height);
                     ANativeWindow_setBuffersGeometry(app->window, bw, bh, 0);
                     nx::log("android: ANativeWindow buffer geometry set to %dx%d (screen %dx%d)", bw, bh, sw, sh);
                 }
