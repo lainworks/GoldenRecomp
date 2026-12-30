@@ -3,6 +3,8 @@
 #include <atomic>
 #include <map>
 
+#include "nvn_origin.h"
+
 #include <nx/runtime.h>
 
 namespace nx {
@@ -138,13 +140,12 @@ void nvnDeviceSetDepthMode(CPU& c) {
 }
 void nvnDeviceGetDepthMode(CPU& c) { c.x[0] = g_depth_mode.load(); }
 
-// nvnDeviceSetWindowOriginMode(device, NVNwindowOriginMode) / Get: the replay always draws with NVN's upper-left
-// origin (1; a negative-height viewport, nvn_draw.cpp), what Wonder and P5R use. Lower-left (0) would be upside down.
-std::atomic<uint32_t> g_origin_mode{1};
+// nvnDeviceSetWindowOriginMode(device, NVNwindowOriginMode) / Get: NVN's default is lower-left (0),
+// while P5R/Wonder select upper-left (1). nvn_origin.h maps viewport, winding, and presentation per mode.
+std::atomic<uint32_t> g_origin_mode{0};
 void nvnDeviceSetWindowOriginMode(CPU& c) {
     uint32_t mode = uint32_t(c.x[1]);
-    g_origin_mode = mode;
-    if (mode != 1) log("nvn: window origin mode %u: only upper-left (1) is drawn right", mode);
+    g_origin_mode.store(mode, std::memory_order_relaxed);
 }
 void nvnDeviceGetWindowOriginMode(CPU& c) { c.x[0] = g_origin_mode.load(); }
 
@@ -152,6 +153,7 @@ void nvnDeviceGetWindowOriginMode(CPU& c) { c.x[0] = g_origin_mode.load(); }
 
 namespace nvn {
 bool clip_z_minus_one() { return g_depth_mode.load(std::memory_order_relaxed) == 0; }
+bool window_origin_lower_left() { return g_origin_mode.load(std::memory_order_relaxed) == 0; }
 }  // namespace nvn
 
 NX_HLE("nvnDeviceGetInteger", nvnDeviceGetInteger);

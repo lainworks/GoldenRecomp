@@ -35,7 +35,7 @@ std::atomic<bool> g_cache_dirty{false};
 std::atomic<bool> g_save_in_flight{false};
 std::unordered_set<uint64_t> g_known;  // hashes of the records in the .keys file or already queued to it
 std::vector<WarmRec> g_new_recs;
-constexpr uint32_t kKeysMagic = 0x314b5750;  // "PWK1"
+constexpr uint32_t kKeysMagic = 0x324b5750;  // "PWK2": origin-normalized winding
 
 void warm_save();
 

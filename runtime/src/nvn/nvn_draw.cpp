@@ -13,6 +13,7 @@
 #include <set>
 
 #include "nvn_draw_state.h"
+#include "nvn_origin.h"
 #include "platform.h"
 
 namespace nx::nvn {
@@ -805,7 +806,7 @@ void set_dynamic(VkCommandBuffer cb, const VkViewport& vp, const VkRect2D& sc, c
         if (differs(b.cull_mode != cm)) dc.set_cull_mode(cb, cm), b.cull_mode = cm;
     }
     if (dc.front_face) {
-        const VkFrontFace ff = vk_front_face(s.polygon.front);
+        const VkFrontFace ff = vk_front_face(origin_front_face(window_origin_lower_left(), s.polygon.front));
         if (differs(b.front_face != ff)) dc.set_front_face(cb, ff), b.front_face = ff;
     }
     if (dc.primitive_topology) {
@@ -1213,6 +1214,7 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
         key.stream_count = uint32_t(std::min<size_t>(g_state.streams.size(), 16));
         std::copy_n(g_state.streams.begin(), key.stream_count, key.streams);
         key.color = g_state.color, key.polygon = g_state.polygon;
+        key.polygon.front = origin_front_face(window_origin_lower_left(), g_state.polygon.front);
         effective_draw_state_overrides(t, tex_empty, key.blend, key.mask, key.depth);
         key.restart = effective_primitive_restart(mode, indexed) ? 1 : 0;
         if (indexed && g_state.restart) restart_stats(mode, c);
@@ -1344,7 +1346,8 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
         vp.x *= 0.75f, vp.y *= 0.75f, vp.width *= 0.75f, vp.height *= 0.75f;
         sc = {{sc.offset.x * 3 / 4, sc.offset.y * 3 / 4}, {sc.extent.width * 3 / 4, sc.extent.height * 3 / 4}};
     }
-    vp.y += vp.height, vp.height = -vp.height;
+    const OriginViewport mapped = origin_viewport(window_origin_lower_left(), vp.y, vp.height);
+    vp.y = mapped.y, vp.height = mapped.height;
     set_dynamic(cb, vp, sc, tt, mode, indexed, tex_empty);
 
     trace_skin(indexed, c, vs, fs);

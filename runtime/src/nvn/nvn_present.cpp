@@ -17,6 +17,7 @@
 #endif
 #include <vector>
 
+#include "nvn_origin.h"
 #include "nvn_vk.h"
 #include "platform.h"
 #include "touch_layout.h"
@@ -373,6 +374,10 @@ bool present_pass_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop,
                                                                      : 0;
     std::memcpy(p.rot, kRot[r], 4 * sizeof(float));
     p.off[0] = kRot[r][4], p.off[1] = kRot[r][5];
+    const float upright_rot[4] = {p.rot[0], p.rot[1], p.rot[2], p.rot[3]};
+    const float upright_off[2] = {p.off[0], p.off[1]};
+    const bool flip_y = window_origin_lower_left();
+    if (flip_y) p.rot[1] = -p.rot[1], p.rot[3] = -p.rot[3], p.off[1] = 1.0f - p.off[1];
     // The part of the texture shown (nvnWindowSetCrop), fit into the upright target keeping its aspect.
     float cx = 0, cy = 0, cw = float(src.width), ch = float(src.height);
     if (crop && crop[2] > 0 && crop[3] > 0 && crop[0] + crop[2] <= int32_t(src.width) &&
@@ -462,6 +467,11 @@ bool present_pass_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop,
     p_vkCmdPushConstants(cb, g.layout, kPushStages, 0, sizeof p, &p);
     p_vkCmdDraw(cb, 3, 1, 0, 0);
     if (count && g.overlay) {  // the touch controls: a quad per circle, blended over the picture (overlay.frag)
+        if (flip_y) {
+            std::memcpy(p.rot, upright_rot, sizeof upright_rot);
+            p.off[0] = upright_off[0], p.off[1] = upright_off[1];
+            p_vkCmdPushConstants(cb, g.layout, kPushStages, 0, sizeof p, &p);
+        }
         p_vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g.overlay);
         p_vkCmdDraw(cb, 4, uint32_t(count), 0, 0);
     }
