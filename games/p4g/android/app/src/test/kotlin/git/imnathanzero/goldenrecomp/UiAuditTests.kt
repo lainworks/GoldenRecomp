@@ -74,7 +74,7 @@ class UiAuditTests {
         try {
             Locale.setDefault(Locale.US)
             assertEquals("en", Lang.device())
-            assertEquals("Game ready: P5R", Lang.f("Game ready: %s", "P5R"))
+            assertEquals("Game ready: P4G", Lang.f("Game ready: %s", "P4G"))
 
             Locale.setDefault(Locale("es", "ES"))
             assertEquals("en", Lang.device())
@@ -147,14 +147,14 @@ class UiAuditTests {
             )
             File(modA, "MODEL/CHARACTER/0001/C0001.GMD").writeText("gmd_data")
 
-            // 2. Reloaded-II P5REssentials/CPK + ExeFS patch mod
+            // 2. Reloaded-II P4G CPK + ExeFS patch mod
             val modB = File(modsRoot, "60FpsTweaks")
-            File(modB, "P5REssentials/CPK/Tweaks/INIT").mkdirs()
+            File(modB, "p4g/CPK/Tweaks/INIT").mkdirs()
             File(modB, "exefs").mkdirs()
             File(modB, "ModConfig.json").writeText(
-                """{"ModName":"UI & Battle Tweaks","ModAuthor":"Phantom","ModVersion":"0.9"}"""
+                """{"ModName":"UI & Battle Tweaks","ModAuthor":"Investigation Team","ModVersion":"0.9"}"""
             )
-            File(modB, "P5REssentials/CPK/Tweaks/INIT/DAT.PAK").writeText("pak_data")
+            File(modB, "p4g/CPK/Tweaks/INIT/DAT.PAK").writeText("pak_data")
             File(modB, "exefs/708BCACA873EA32B.pchtxt").writeText("@nsobid-708BCACA873EA32B\n")
 
             // 3. Legacy underscore-disabled mod
@@ -177,7 +177,7 @@ class UiAuditTests {
 
             val itemB = snap1.mods.first { it.id == "60FpsTweaks" }
             assertEquals("UI & Battle Tweaks", itemB.displayName)
-            assertEquals("Phantom", itemB.author)
+            assertEquals("Investigation Team", itemB.author)
             assertEquals(1, itemB.looseCpkFiles)
             assertEquals(1, itemB.exefsPatches)
             assertTrue(itemB.enabled)
@@ -226,25 +226,25 @@ class UiAuditTests {
             assertEquals("Custom BGM", bgmMod.displayName)
             assertEquals(1, bgmMod.looseCpkFiles)
 
-            // Test Aemulus Switch output ZIP (p5r/bind/ + p5r/mods.cpk) preserves p5r/ structure
-            val p5rZipBytes = ByteArrayOutputStream().also { bos ->
+            // Test P4G Switch output ZIP (p4g/bind/ + p4g/mods.cpk) preserves p4g/ structure
+            val p4gZipBytes = ByteArrayOutputStream().also { bos ->
                 ZipOutputStream(bos).use { zos ->
-                    zos.putNextEntry(ZipEntry("p5r/bind/MODEL/CHARACTER/C01.GMD"))
+                    zos.putNextEntry(ZipEntry("p4g/bind/MODEL/CHARACTER/C01.GMD"))
                     zos.write("gmd".toByteArray())
                     zos.closeEntry()
-                    zos.putNextEntry(ZipEntry("p5r/mods.cpk"))
+                    zos.putNextEntry(ZipEntry("p4g/mods.cpk"))
                     zos.write("CPK ".toByteArray())
                     zos.closeEntry()
                 }
             }.toByteArray()
-            val p5rImported = ModManager.importZip(
-                inputFn = { ByteArrayInputStream(p5rZipBytes) },
-                zipDisplayName = "AemulusSwitchOutput.zip",
+            val p4gImported = ModManager.importZip(
+                inputFn = { ByteArrayInputStream(p4gZipBytes) },
+                zipDisplayName = "P4GSwitchOutput.zip",
                 dataRoot = tempRoot
             )
-            assertEquals("AemulusSwitchOutput", p5rImported)
+            assertEquals("P4GSwitchOutput", p4gImported)
             val snap4 = ModManager.scan(tempRoot)
-            val swMod = snap4.mods.first { it.id == "AemulusSwitchOutput" }
+            val swMod = snap4.mods.first { it.id == "P4GSwitchOutput" }
             assertEquals(2, swMod.looseCpkFiles)
 
             // Conflict detection: two enabled mods touching the same CPK path flag conflictCount = 1
