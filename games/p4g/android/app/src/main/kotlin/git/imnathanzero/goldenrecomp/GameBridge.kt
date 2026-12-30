@@ -11,7 +11,6 @@ object GameBridge {
 
     @JvmStatic external fun nativeSetFpsOverlay(on: Boolean)
     @JvmStatic external fun nativeSetFsr(on: Boolean)
-    @JvmStatic external fun nativeSetBloomDisabled(off: Boolean)
     @JvmStatic external fun nativeSetTouchEnabled(on: Boolean)
     @JvmStatic external fun nativeSetTouchOpacity(pct: Int)
     @JvmStatic external fun nativeReloadTouchLayout()

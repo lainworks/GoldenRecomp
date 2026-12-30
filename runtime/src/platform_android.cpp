@@ -1042,13 +1042,6 @@ extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_
     __android_log_print(ANDROID_LOG_INFO, nx::game::kInfo.id, "GameBridge.nativeSetFsr(%p): %d -> %d",
                         &nx::plat::g_fsr_state, prev ? 1 : 0, next ? 1 : 0);
 }
-extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_nativeSetBloomDisabled(JNIEnv*, jclass, jboolean off) {
-    bool prev = nx::plat::bloom_disabled();
-    bool next = (off == JNI_TRUE);
-    nx::plat::set_bloom_disabled(next);
-    __android_log_print(ANDROID_LOG_INFO, nx::game::kInfo.id, "GameBridge.nativeSetBloomDisabled(%p): %d -> %d",
-                        &nx::plat::g_bloom_disabled_state, prev ? 1 : 0, next ? 1 : 0);
-}
 extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_nativeSetTouchEnabled(JNIEnv*, jclass, jboolean on) {
     bool next = (on == JNI_TRUE);
     nx::plat::set_touch_enabled_live(next);
@@ -1159,7 +1152,6 @@ static void register_game_bridge(JNIEnv* env, jobject activity = nullptr) {
     static const JNINativeMethod methods[] = {
         {"nativeSetFpsOverlay", "(Z)V", reinterpret_cast<void*>(Java_git_imnathanzero_royalerecomp_GameBridge_nativeSetFpsOverlay)},
         {"nativeSetFsr", "(Z)V", reinterpret_cast<void*>(Java_git_imnathanzero_royalerecomp_GameBridge_nativeSetFsr)},
-        {"nativeSetBloomDisabled", "(Z)V", reinterpret_cast<void*>(Java_git_imnathanzero_royalerecomp_GameBridge_nativeSetBloomDisabled)},
         {"nativeSetTouchEnabled", "(Z)V", reinterpret_cast<void*>(Java_git_imnathanzero_royalerecomp_GameBridge_nativeSetTouchEnabled)},
         {"nativeSetTouchOpacity", "(I)V", reinterpret_cast<void*>(Java_git_imnathanzero_royalerecomp_GameBridge_nativeSetTouchOpacity)},
         {"nativeReloadTouchLayout", "()V", reinterpret_cast<void*>(Java_git_imnathanzero_royalerecomp_GameBridge_nativeReloadTouchLayout)},
