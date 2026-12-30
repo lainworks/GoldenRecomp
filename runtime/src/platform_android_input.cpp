@@ -22,7 +22,9 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <bit>
 #include <cerrno>
 #include <cmath>
 #include <cstring>
@@ -74,6 +76,41 @@ struct Latch {
 };
 std::vector<Latch> g_latched;
 constexpr uint64_t kMinHoldNs = 25'000'000;  // 25 ms (~1.5 frames at 60 fps) so rapid taps never coalesce into a hold
+
+// P4G reads button edges, so replay fast touch taps as separate HID samples.
+std::array<uint8_t, 64> g_pending_edges{};
+uint64_t g_sampled_buttons = 0;
+uint64_t g_next_button_sample = 0;
+
+uint64_t held_touch_buttons() {
+    uint64_t held = 0;
+    for (const auto& t : g_touches) held |= t.button;
+    return held;
+}
+
+void queue_edges(uint64_t changed) {
+    while (changed) {
+        auto& pending = g_pending_edges[std::countr_zero(changed)];
+        if (pending >= 8) --pending;
+        else ++pending;
+        changed &= changed - 1;
+    }
+}
+
+void sample_touch_buttons(uint64_t now) {
+    if (now < g_next_button_sample) return;
+    uint64_t changed = 0;
+    for (size_t bit = 0; bit < g_pending_edges.size(); ++bit) {
+        auto& pending = g_pending_edges[bit];
+        if (!pending) continue;
+        --pending;
+        changed |= uint64_t{1} << bit;
+    }
+    if (changed) {
+        g_sampled_buttons ^= changed;
+        g_next_button_sample = now + 33'333'333;
+    }
+}
 
 void release_touch(const Touch& t, uint64_t now) {
     if (t.button && now < t.down_ns + kMinHoldNs) g_latched.push_back({t.button, t.down_ns + kMinHoldNs});
@@ -316,6 +353,8 @@ int32_t on_input(android_app*, AInputEvent* e) {
         g_w = float(ANativeWindow_getWidth(w));
         g_h = float(ANativeWindow_getHeight(w));
     }
+    const bool queued = p4g_input();
+    const uint64_t before_btns = queued ? held_touch_buttons() : 0;
     if (kind == AMOTION_EVENT_ACTION_DOWN || kind == AMOTION_EVENT_ACTION_POINTER_DOWN) {
         if (kind == AMOTION_EVENT_ACTION_DOWN) g_touches.clear();  // primary touch start guarantees no prior fingers remain
         float x = AMotionEvent_getX(e, index), y = AMotionEvent_getY(e, index);
@@ -327,9 +366,20 @@ int32_t on_input(android_app*, AInputEvent* e) {
         touch_buttons(drawn);
         if (drawn) {  // a drawn layout (touch_layout.cpp): its buttons first, the rest of the left half is the stick
             uint64_t b = touch_hit(x / g_w, y / g_h, g_w / g_h);
-            bool left = !b && touch_stick_side(x / g_w);
-            Stick stick = b ? kNoStick : left ? kLeftStick : touch_right_stick() ? kRightStick : kNoStick;
-            if (b || stick) g_touches.push_back({id, x, y, x, y, stick, b, now});
+            const bool stick_side = !b && touch_stick_side(x / g_w);
+            const bool fixed_left = queued && touch_left_stick_fixed();
+            const bool left = stick_side && (!fixed_left || touch_stick_hit(x / g_w, y / g_h, g_w / g_h));
+            Stick stick = b ? kNoStick : left ? kLeftStick : (!stick_side && touch_right_stick()) ? kRightStick : kNoStick;
+            if (b || stick) {
+                float x0 = x, y0 = y;
+                if (left && fixed_left) {
+                    float sx, sy, sr;
+                    touch_stick_rest(sx, sy, sr);
+                    x0 = sx * g_w;
+                    y0 = sy * g_h;
+                }
+                g_touches.push_back({id, x0, y0, x, y, stick, b, now});
+            }
         } else {
             bool left = x < g_w * 0.5f;
             g_touches.push_back({id, x, y, x, y, left ? kLeftStick : kNoStick,
@@ -342,7 +392,7 @@ int32_t on_input(android_app*, AInputEvent* e) {
         g_touches.erase(std::remove_if(g_touches.begin(), g_touches.end(),
                                        [&](const Touch& t) {
                                            if (!all && t.id != id) return false;
-                                           release_touch(t, now);
+                                           if (!queued) release_touch(t, now);
                                            return true;
                                        }),
                         g_touches.end());
@@ -375,6 +425,7 @@ int32_t on_input(android_app*, AInputEvent* e) {
                 }
         }
     }
+    if (queued) queue_edges(before_btns ^ held_touch_buttons());
     return 1;
 }
 
@@ -400,12 +451,17 @@ void read_pad(PadState& p) {
     g_latched.erase(std::remove_if(g_latched.begin(), g_latched.end(), [&](const Latch& l) { return now >= l.until_ns; }),
                     g_latched.end());
     for (const auto& l : g_latched) p.buttons |= l.button;
+    const bool queued = p4g_input();
+    if (queued) {
+        sample_touch_buttons(now);
+        p.buttons |= g_sampled_buttons;
+    }
     for (const auto& t : g_touches) {
         float dx = (t.x - t.x0) / radius, dy = (t.y - t.y0) / radius;
         if (t.stick == kLeftStick) {
             float sx = dx * stick_sens();
             float sy = -dy * stick_sens();
-            if (p4g_input()) {
+            if (queued) {
                 const StickPosition left = radial_stick(sx, sy, 0.f, 0.98f);
                 p.lx = left.x;
                 p.ly = left.y;
@@ -421,7 +477,7 @@ void read_pad(PadState& p) {
             float sy = -dy * camera_sens();
             p.rx = int32_t(std::clamp(sx, -1.f, 1.f) * kStickMax);
             p.ry = int32_t(std::clamp(sy, -1.f, 1.f) * kStickMax);
-        } else {
+        } else if (!queued) {
             p.buttons |= t.button;
         }
     }
