@@ -123,7 +123,9 @@ aaudio_data_callback_result_t audio_cb(AAudioStream*, void*, void* out, int32_t 
         g_device += uint64_t(frames);
         missing = size_t(frames) - size_t(n);
         if (missing) std::memset(dst + n, 0, missing * 4);  // underrun: silence
-        const uint64_t due = g_read + g_delay_frames.load(std::memory_order_relaxed);
+        constexpr uint64_t kTargetLeadFrames = 2880;  // 60 ms at 48 kHz (3 x 960-frame bursts)
+        const uint64_t lead = std::max<uint64_t>(g_delay_frames.load(std::memory_order_relaxed), kTargetLeadFrames);
+        const uint64_t due = g_read + lead;
         while (!g_pending.empty() && g_pending.front().end <= due) {
             finished.push_back(g_pending.front().ctx);
             g_pending.pop_front();
