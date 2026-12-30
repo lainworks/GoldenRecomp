@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "p5r-android"
+rootProject.name = "goldenrecomp"
 include(":app")

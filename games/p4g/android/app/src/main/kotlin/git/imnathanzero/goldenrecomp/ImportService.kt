@@ -204,7 +204,7 @@ class ImportService : Service() {
                 mainHandler.postDelayed({ Process.killProcess(Process.myPid()) }, 200)
             }
         }.apply {
-            this.name = "p5r-import-worker"
+            this.name = "p4g-import-worker"
             start()
         }
     }

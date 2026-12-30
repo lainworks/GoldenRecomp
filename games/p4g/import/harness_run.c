@@ -1,4 +1,4 @@
-// Runs the shader translator library (libspirvharness.so, games/p5r/tools/build_harness_android.sh) from adb shell,
+// Runs the shader translator library (libspirvharness.so) from adb shell,
 // to test it on a phone: harness_run <lib path> --batch <extracted dir> --out <dir> [--jobs N] [--limit N] --no-val
 #include <dlfcn.h>
 #include <pthread.h>

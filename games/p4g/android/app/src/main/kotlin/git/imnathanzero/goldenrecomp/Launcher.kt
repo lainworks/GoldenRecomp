@@ -345,12 +345,6 @@ class Launcher : ComponentActivity() {
             0, isSwitch = true, switchOnValue = "1"
         ),
         OptionDef(
-            "NX_P5R_DIST_CULL", "Distance culling",
-            listOf("0", "1"), listOf("Off", "On"),
-            0, isSwitch = true, switchOnValue = "1",
-            subtitleEn = "Skip distant off-screen 3D meshes for extra FPS"
-        ),
-        OptionDef(
             "NX_FSR", "Super resolution (FSR 1.0)",
             listOf("0", "1"), listOf("Off", "On"),
             0, isSwitch = true, switchOnValue = "1"
@@ -392,12 +386,6 @@ class Launcher : ComponentActivity() {
             0
         ),
         OptionDef(
-            "NX_SKIP_INTRO", "Skip intro",
-            listOf("0", "1"), listOf("Off", "On"),
-            0, isSwitch = true, switchOnValue = "1",
-            subtitleEn = "Skip startup logos and opening movie to the title screen"
-        ),
-        OptionDef(
             "NX_TOUCH_SHOW", "On-screen controls",
             listOf("1", "0"), listOf("On", "Off"),
             0, isSwitch = true, switchOnValue = "1",
@@ -420,18 +408,6 @@ class Launcher : ComponentActivity() {
             listOf("50", "85", "100"),
             listOf("Low", "Normal", "High"),
             1
-        ),
-        OptionDef(
-            "NX_NO_CROWD", "Crowd NPCs",
-            listOf("0", "1"),
-            listOf("Enabled (normal)", "Disabled (more FPS)"),
-            0, isSwitch = true, switchOnValue = "0"
-        ),
-        OptionDef(
-            "NX_DISABLE_BLOOM", "Post-processing (bloom)",
-            listOf("0", "1"),
-            listOf("Enabled (normal)", "Disabled (more FPS)"),
-            0, isSwitch = true, switchOnValue = "0"
         ),
         OptionDef(
             "NX_GAMEPAD_LAYOUT", "Physical gamepad buttons",
@@ -611,8 +587,7 @@ class Launcher : ComponentActivity() {
 
     private val displayOptionKeys = listOf(
         "RESOLUTION", "NX_HUD_1080", "GRAPHICS", "NX_FPS_CAP", "NX_SHADOWS",
-        "NX_STRETCH", "NX_P5R_DIST_CULL", "NX_NO_CROWD",
-        "NX_DISABLE_BLOOM", "NX_SHOW_FPS", "NX_HUD_POS"
+        "NX_STRETCH", "NX_SHOW_FPS", "NX_HUD_POS"
     )
     private val controlsOptionKeys = listOf(
         "NX_TOUCH_HIDE", "NX_TOUCH_SIZE", "NX_TOUCH_OPACITY",
@@ -2140,7 +2115,7 @@ class Launcher : ComponentActivity() {
                     val displayedEnabled = displayedMods.count { it.enabled }
                     val summaryCounts = buildString {
                         if (displayedMods.isEmpty()) {
-                            append("Place Aemulus / Reloaded-II mods or import a .zip")
+                            append("Place P4G / Reloaded-II / RomFS mods or import a .zip")
                         } else {
                             append("$cpkFiles CPK ${if (cpkFiles == 1) "file" else "files"}")
                             if (totalFiles > cpkFiles) append(" · ${totalFiles - cpkFiles} RomFS/ExeFS")
@@ -2610,7 +2585,7 @@ class Launcher : ComponentActivity() {
                                                     showChevron = true,
                                                     onRowClick = { onSettingsRouteChange(SettingsRoute.DISPLAY) },
                                                     index = 1,
-                                                    count = 4
+                                                    count = 3
                                                 )
                                             }
                                             item(key = "settings_fsr") {
@@ -2620,17 +2595,7 @@ class Launcher : ComponentActivity() {
                                                     subtitleOverride = "Upscale game output cleanly",
                                                     enabled = storageGranted,
                                                     index = 2,
-                                                    count = 4
-                                                )
-                                            }
-                                            item(key = "settings_skip_intro") {
-                                                OptionSegmentedRow(
-                                                    key = "NX_SKIP_INTRO",
-                                                    icon = Icons.Rounded.FastForward,
-                                                    subtitleOverride = "Jump straight to the title screen",
-                                                    enabled = storageGranted,
-                                                    index = 3,
-                                                    count = 4
+                                                    count = 3
                                                 )
                                             }
 
@@ -2727,19 +2692,10 @@ class Launcher : ComponentActivity() {
                                             }
                                             item { SectionHeader("Effects & Performance") }
                                             item(key = "sub_stretch") {
-                                                OptionSegmentedRow("NX_STRETCH", Icons.Rounded.OpenWith, enabled = storageGranted, index = 0, count = 5)
-                                            }
-                                            item(key = "sub_dist_cull") {
-                                                OptionSegmentedRow("NX_P5R_DIST_CULL", Icons.Rounded.Tune, enabled = storageGranted, index = 1, count = 5)
-                                            }
-                                            item(key = "sub_crowd") {
-                                                OptionSegmentedRow("NX_NO_CROWD", Icons.Rounded.Groups, enabled = storageGranted, index = 2, count = 5)
-                                            }
-                                            item(key = "sub_bloom") {
-                                                OptionSegmentedRow("NX_DISABLE_BLOOM", Icons.Rounded.WbSunny, enabled = storageGranted, index = 3, count = 5)
+                                                OptionSegmentedRow("NX_STRETCH", Icons.Rounded.OpenWith, enabled = storageGranted, index = 0, count = 2)
                                             }
                                             item(key = "sub_show_fps") {
-                                                OptionSegmentedRow("NX_SHOW_FPS", Icons.Rounded.Timer, enabled = storageGranted, index = 4, count = 5)
+                                                OptionSegmentedRow("NX_SHOW_FPS", Icons.Rounded.Timer, enabled = storageGranted, index = 1, count = 2)
                                             }
                                             val hudOn = optionMap["NX_SHOW_FPS"]?.isOn(picks["NX_SHOW_FPS"] ?: 0) ?: false
                                             if (hudOn) {
@@ -3842,7 +3798,7 @@ class Launcher : ComponentActivity() {
                         tell(
                             "Mod imported",
                             "Extracted to Internal storage/$DATA/mods/$folderName, " +
-                                "but no recognized P5R CPK, RomFS, or ExeFS files were detected inside."
+                                "but no recognized P4G CPK, RomFS, or ExeFS files were detected inside."
                         )
                     }
                 }

@@ -941,7 +941,7 @@ class GameActivity : NativeActivity(), LifecycleOwner, ViewModelStoreOwner, Save
                                     title = "FPS meter",
                                     checked = fpsMeterOn,
                                     index = 0,
-                                    count = 3,
+                                    count = 2,
                                     minHeight = 48.dp,
                                     verticalPadding = 8.dp,
                                     horizontalPadding = 14.dp,
@@ -957,7 +957,7 @@ class GameActivity : NativeActivity(), LifecycleOwner, ViewModelStoreOwner, Save
                                     title = "FSR 1.0",
                                     checked = fsrOn,
                                     index = 1,
-                                    count = 3,
+                                    count = 2,
                                     minHeight = 48.dp,
                                     verticalPadding = 8.dp,
                                     horizontalPadding = 14.dp,
@@ -966,22 +966,6 @@ class GameActivity : NativeActivity(), LifecycleOwner, ViewModelStoreOwner, Save
                                         fsrOn = on
                                         runBridge("setFsr") { GameBridge.nativeSetFsr(on) }
                                         persistConfigKey("NX_FSR", if (on) "1" else "0")
-                                    }
-                                )
-                                SegmentedSwitchRow(
-                                    icon = Icons.Outlined.WbSunny,
-                                    title = "Bloom",
-                                    checked = bloomOn,
-                                    index = 2,
-                                    count = 3,
-                                    minHeight = 48.dp,
-                                    verticalPadding = 8.dp,
-                                    horizontalPadding = 14.dp,
-                                    switchScale = 0.85f,
-                                    onCheckedChange = { on ->
-                                        bloomOn = on
-                                        runBridge("setBloomDisabled") { GameBridge.nativeSetBloomDisabled(!on) }
-                                        persistConfigKey("NX_DISABLE_BLOOM", if (on) "0" else "1")
                                     }
                                 )
                             }

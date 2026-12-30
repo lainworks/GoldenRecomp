@@ -1,7 +1,7 @@
 package git.imnathanzero.goldenrecomp
 
 /**
- * JNI bridge to libp4gimport.so (games/p5r/import/p4g_import_jni.cpp),
+ * JNI bridge to libp4gimport.so (games/p4g/import/p4g_import_jni.cpp),
  * loaded primarily inside ImportService's isolated ":import" process.
  */
 object Importer {

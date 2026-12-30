@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Persona 4 Golden: a NativeActivity (the runtime in libp4g.so, android_main) behind a home screen with the options
-     (games/p5r/java: Launcher.java, which writes config.txt). The game data from the player's own dump (exefs/,
-     extract/romfs/, spirv/: games/p5r/tools/prepare_data.ps1) lives in Internal storage/Persona 4 Golden, which needs
+     (games/p4g/android: Launcher.kt, which writes config.txt). The game data from the player's own dump (exefs/,
+     extract/romfs/, spirv/: games/p4g/tools/) lives in Internal storage/GoldenRecomp, which needs
      all-files access. The native build (NX_NCE, build_android.cmd -Nce) holds no game code: it runs exefs/ as it is.
      The recompiled build (analysis/ and the game's code compiled in) is private to the owner of the game. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -57,7 +57,7 @@
             android:theme="@style/Fullscreen"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" />
-        <!-- The game. Exported: test runs start it directly (games/p5r/tools/run_android.ps1). -->
+        <!-- The game. Exported for direct launch / testing. -->
         <activity
             android:name="android.app.NativeActivity"
             android:exported="true"

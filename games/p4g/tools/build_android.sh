@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Android build of P5R (native execution, Gradle + Jetpack Compose Material 3 Expressive):
+# Android build of P4G (GoldenRecomp, native execution, Gradle + Jetpack Compose Material 3 Expressive):
 # cmake (NDK) -> libp4g.so + libp4gimport.so + libspirvharness.so -> Gradle assembleRelease (R8 + signing) ->
 # private/p4g/apk_nce/p4g.apk.
 #
