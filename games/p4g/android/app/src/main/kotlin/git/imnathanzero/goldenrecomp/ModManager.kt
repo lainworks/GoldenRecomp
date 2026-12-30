@@ -361,10 +361,9 @@ object ModManager {
         val stripWrapper = singleRoot.isNotEmpty() &&
             entries.all { it.contains('/') } &&
             singleUp != "P4G" && singleUp != "P4GPC" && singleUp != "P4G64" &&
-            singleUp != "P5R" && singleUp != "BIND" &&
+            singleUp != "BIND" &&
             singleUp != "CPK" && singleUp != "ROMFS" && singleUp != "EXEFS" &&
-            singleUp != "EXEFS_PATCHES" && singleUp != "P5RESSENTIALS" &&
-            singleUp != "P5RPC.MODLOADER" && singleUp != "APP_CONFIG" &&
+            singleUp != "EXEFS_PATCHES" && singleUp != "APP_CONFIG" &&
             !CPK_BIND_ROOTS.contains(singleUp) &&
             !CPK_ARCHIVE_DIRS.contains(singleUp) &&
             !GAME_ASSET_DIRS.contains(singleUp)
@@ -511,7 +510,7 @@ object ModManager {
                         }
                     }
                 }
-                lo == "p5ressentials" || lo == "p5rpc.modloader" -> {
+                lo == "p4g" || lo == "p4gpc" || lo == "p4g64" -> {
                     for (ek in (child.listFiles() ?: emptyArray())) {
                         if (ek.isDirectory && ek.name.equals("CPK", ignoreCase = true)) {
                             for (sub in (ek.listFiles() ?: emptyArray())) {
