@@ -34,12 +34,12 @@ object ModManager {
 
     private val GAME_ASSET_DIRS = setOf(
         "BATTLE", "BTL", "BUSTUP", "BUTTON", "CALENDAR", "CAMERA", "CAMP",
-        "COMBINE", "COMMUNITY", "CUTIN", "DATA_E", "DEVICE", "EFFECT", "ENV", "EVENT",
+        "COMBINE", "COMMU", "COMMUNITY", "CUTIN", "DATA_E", "DEVICE", "DICT", "EFFECT", "ENV", "EVENT",
         "EVENT_DATA", "EVTCMR", "FACILITY", "FIELD", "FLSBACK", "FONT", "FTD",
-        "GAME", "IMAGE", "INIT", "LICENSE", "MESSAGE", "MSG", "MINIGAME",
+        "GAME", "IMAGE", "INIT", "LICENSE", "MEMCARD", "MESSAGE", "MSG", "MINIGAME",
         "MISC", "MISSION", "MODEL", "MOVIE", "MYPALACE", "NETWORK", "RESIDENT",
-        "RESOURCE", "SAMPLE", "SCHEDULER", "SCRIPT", "SHADER", "SOUND",
-        "SPLINE", "SPR", "STAFF_ROLL", "SWORDTRACK", "TEX", "TITLE", "TUTORIAL", "UI"
+        "RESOURCE", "SAMPLE", "SCHEDULER", "SCRIPT", "SHADER", "SKILL", "SOUND",
+        "SPLINE", "SPR", "STAFF_ROLL", "SWORDTRACK", "TEX", "TEX2", "TITLE", "TUTORIAL", "UI"
     )
 
     private val METADATA_FILES = setOf(
