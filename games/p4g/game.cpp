@@ -34,6 +34,9 @@ void game::renderer_start() {
     static std::atomic<bool> started{false};
     if (started.exchange(true)) return;
 #if defined(__ANDROID__)
+    const char* light = std::getenv("NX_P4G_LIGHT_PREWARM");
+    setenv("NX_PIPE_PREWARM", light && light[0] == '1' ? "1" : "0", 0);
+    if (light && light[0] == '1') setenv("NX_PIPE_PREWARM_LOAD", "light", 0);
     setenv("NX_CLEARS_V2", "1", 0);
     // P4G requests 16x AF on ground/walls; 4x looks nearly identical at 720p and saves mobile GPU fillrate.
     setenv("NX_MAX_ANISO", "4", 0);
