@@ -481,6 +481,9 @@ object ModManager {
                         }
                     }
                 }
+                lo == "data" || lo == "data_e" || lo == "tblpatches" -> {
+                    looseCpkCount += countLooseFilesRecursive(child)
+                }
                 lo == "bind" -> {
                     looseCpkCount += countLooseFilesRecursive(child)
                 }

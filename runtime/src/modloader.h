@@ -39,6 +39,7 @@ struct ModEntry {
     std::vector<std::filesystem::path> exefs_patches;
     std::vector<std::filesystem::path> mod_cpks;  // Packed CPK overlays (e.g. p5r/mods.cpk, mods.cpk)
     std::vector<LooseFile> loose_cpk_files;
+    std::vector<LooseFile> p4g_data_files;
     std::vector<LooseFile> p4g_data_e_files;
     std::vector<LooseFile> p4g_init_free_files;
     std::vector<std::filesystem::path> p4g_tbp_files;

@@ -334,6 +334,25 @@ void scan_single_mod(ModEntry& m) {
             continue;
         }
 
+        if (lo == "data") {
+            std::error_code it_ec;
+            for (const auto& entry : fs::recursive_directory_iterator(child.path(), it_ec)) {
+                if (!entry.is_regular_file(it_ec)) continue;
+                std::string rel = to_utf8(fs::relative(entry.path(), child.path(), it_ec));
+                std::replace(rel.begin(), rel.end(), '\\', '/');
+                if (rel.empty() || it_ec) continue;
+                std::string fname = to_utf8(entry.path().filename());
+                uint64_t sz = uint64_t(entry.file_size(it_ec));
+                if (it_ec) continue;
+                std::string ext = to_lower_ascii(to_utf8(entry.path().extension()));
+                if (ext == ".flow" || ext == ".msg" || ext == ".txt" || ext == ".md") continue;
+                auto slash = rel.rfind('/');
+                std::string dir = slash == std::string::npos ? "" : rel.substr(0, slash);
+                m.p4g_data_files.push_back({dir, fname, entry.path(), sz, m.id});
+            }
+            continue;
+        }
+
         if (lo == "data_e") {
             std::error_code it_ec;
             for (const auto& entry : fs::recursive_directory_iterator(child.path(), it_ec)) {
@@ -1640,7 +1659,7 @@ std::shared_ptr<VirtualCpk> VirtualCpk::build_p4g_data_e(
                                             }
                                             std::sort(vcpk->spans_.begin(), vcpk->spans_.end(),
                                                       [](const Span& a, const Span& b) { return a.start < b.start; });
-                                            nx::log("fs: p4g mod: patched original data_e.cpk header/TOC/GTOC in place (align=%llu, %zu entries)",
+                                            nx::log("fs: p4g mod: patched original CPK header/TOC/GTOC in place (align=%llu, %zu entries)",
                                                     (unsigned long long)align_val, vcpk->entry_count_);
                                             return vcpk;
                                         }
