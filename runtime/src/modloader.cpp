@@ -1294,6 +1294,83 @@ size_t apply_tbp_file(const fs::path& tbp_path, std::vector<P4gBinRecord>& recs)
     return applied;
 }
 
+void xor_cri_utf(uint8_t* p, size_t n) {
+    uint32_t m = 0x655F;
+    for (size_t i = 0; i < n; i++) {
+        p[i] ^= uint8_t(m);
+        m *= 0x4115;
+    }
+}
+
+struct UtfColPos {
+    int storage = 0;
+    int type = 0;
+    size_t row_rel = 0;
+};
+
+struct UtfLayout {
+    size_t rows_off = 0;
+    size_t str_off = 0;
+    uint16_t row_len = 0;
+    uint32_t nrows = 0;
+    std::unordered_map<std::string, UtfColPos> cols;
+};
+
+size_t utf_type_size(int t) {
+    switch (t) {
+        case 0: case 1: return 1;
+        case 2: case 3: return 2;
+        case 4: case 5: case 8: case 0xA: return 4;
+        case 6: case 7: case 9: case 0xB: return 8;
+        default: return 0;
+    }
+}
+
+bool parse_utf_layout(const uint8_t* d, size_t sz, UtfLayout& out) {
+    if (sz < 0x20 || std::memcmp(d, "@UTF", 4) != 0) return false;
+    out.rows_off = 8 + be16(d + 10);
+    out.str_off = 8 + be32(d + 12);
+    uint16_t ncols = be16(d + 24);
+    out.row_len = be16(d + 26);
+    out.nrows = be32(d + 28);
+    out.cols.clear();
+    auto cstr = [&](uint32_t o) -> std::string {
+        size_t s = out.str_off + o;
+        if (s >= sz) return {};
+        size_t e = s;
+        while (e < sz && d[e]) e++;
+        return std::string(reinterpret_cast<const char*>(d + s), e - s);
+    };
+    size_t pos = 0x20;
+    size_t rrel = 0;
+    for (int i = 0; i < ncols && pos + 5 <= sz; i++) {
+        uint8_t f = d[pos];
+        std::string name = cstr(be32(d + pos + 1));
+        int st = f & 0xF0;
+        int t = f & 0x0F;
+        size_t tsz = utf_type_size(t);
+        pos += 5;
+        if (st == 0x30 || st == 0x70) {
+            pos += tsz;
+        } else if (st == 0x50) {
+            out.cols[name] = {st, t, rrel};
+            rrel += tsz;
+        }
+    }
+    return true;
+}
+
+void write_be64_at(uint8_t* p, uint64_t v) {
+    for (int i = 7; i >= 0; i--) p[7 - i] = uint8_t((v >> (i * 8)) & 0xFF);
+}
+
+void write_be32_at(uint8_t* p, uint32_t v) {
+    p[0] = uint8_t((v >> 24) & 0xFF);
+    p[1] = uint8_t((v >> 16) & 0xFF);
+    p[2] = uint8_t((v >> 8) & 0xFF);
+    p[3] = uint8_t(v & 0xFF);
+}
+
 }  // namespace
 
 std::shared_ptr<VirtualCpk> VirtualCpk::build_p4g_data_e(
@@ -1330,6 +1407,7 @@ std::shared_ptr<VirtualCpk> VirtualCpk::build_p4g_data_e(
     }
 
     size_t overrides = 0;
+    bool has_new_entries = false;
     for (const auto& lf : data_e_low_to_high) {
         if (lf.size > 0xFFFFFFFFull) continue;
         std::string full = lf.cpk_dir.empty() ? lf.cpk_file : (lf.cpk_dir + "/" + lf.cpk_file);
@@ -1344,6 +1422,7 @@ std::shared_ptr<VirtualCpk> VirtualCpk::build_p4g_data_e(
             use_file = merged[use_key].file;
         } else {
             lower_to_key[lo] = use_key;
+            has_new_entries = true;
         }
         uint32_t sz32 = uint32_t(lf.size);
         merged[use_key] = {use_dir, use_file, use_key, true, sz32, sz32, 0, to_utf8(lf.host_path), {}};
@@ -1415,6 +1494,160 @@ std::shared_ptr<VirtualCpk> VirtualCpk::build_p4g_data_e(
                         overrides += inner_changes;
                         nx::log("fs: p4g mod: repacked init_free.bin (%zu records, %zu changes, %u bytes)",
                                 recs.size(), inner_changes, entry.comp_size);
+                    }
+                }
+            }
+        }
+    }
+
+    // Patch the base CPK's original CPK/TOC/GTOC/ETOC headers in place when no new files are added,
+    // preserving CpkMode=3, GTOC, Groups, Attrs, IDs, Align, Sorted, and the string pool verbatim.
+    if (!has_new_entries && base_data_e.size >= 0x820) {
+        uint8_t ch[16] = {};
+        if (base_data_e.read(0, ch, 16) == 16 && std::memcmp(ch, "CPK ", 4) == 0) {
+            uint64_t hsz = le64(ch + 8);
+            std::vector<uint8_t> hbuf(static_cast<size_t>(hsz));
+            if (hsz >= 0x40 && hsz <= (16u << 20) && base_data_e.read(16, hbuf.data(), hbuf.size()) == hbuf.size()) {
+                bool h_enc = std::memcmp(hbuf.data(), "@UTF", 4) != 0;
+                if (h_enc) xor_cri_utf(hbuf.data(), hbuf.size());
+                UtfLayout hl;
+                if (parse_utf_layout(hbuf.data(), hbuf.size(), hl) && hl.nrows == 1) {
+                    auto get_u64 = [&](const char* name) -> uint64_t {
+                        auto it = hl.cols.find(name);
+                        if (it == hl.cols.end()) return 0;
+                        const uint8_t* p = hbuf.data() + hl.rows_off + it->second.row_rel;
+                        if (it->second.type == 6 || it->second.type == 7) return be64(p);
+                        if (it->second.type == 4 || it->second.type == 5) return be32(p);
+                        if (it->second.type == 2 || it->second.type == 3) return be16(p);
+                        return 0;
+                    };
+                    uint64_t toc_off = get_u64("TocOffset");
+                    uint64_t content_off = get_u64("ContentOffset");
+                    uint64_t etoc_orig_off = get_u64("EtocOffset");
+                    uint64_t etoc_orig_sz = get_u64("EtocSize");
+                    uint64_t align_val = get_u64("Align");
+                    if (align_val == 0) align_val = 2048;
+                    uint64_t raw_base = content_off ? std::min(toc_off, content_off) : toc_off;
+                    uint64_t file_off_base = std::min<uint64_t>(raw_base, 0x800);
+
+                    if (toc_off >= 0x800 && content_off > toc_off && content_off <= (64u << 20)) {
+                        std::vector<uint8_t> head_blob(static_cast<size_t>(content_off));
+                        if (base_data_e.read(0, head_blob.data(), head_blob.size()) == head_blob.size() &&
+                            std::memcmp(head_blob.data() + toc_off, "TOC ", 4) == 0) {
+                            uint64_t tsz = le64(head_blob.data() + toc_off + 8);
+                            if (toc_off + 16 + tsz <= head_blob.size()) {
+                                uint8_t* tdata = head_blob.data() + toc_off + 16;
+                                bool t_enc = std::memcmp(tdata, "@UTF", 4) != 0;
+                                if (t_enc) xor_cri_utf(tdata, static_cast<size_t>(tsz));
+                                UtfLayout tl;
+                                if (parse_utf_layout(tdata, static_cast<size_t>(tsz), tl)) {
+                                    auto rcstr = [&](uint32_t o) -> std::string {
+                                        size_t s = tl.str_off + o;
+                                        if (s >= tsz) return {};
+                                        size_t e = s;
+                                        while (e < tsz && tdata[e]) e++;
+                                        return std::string(reinterpret_cast<const char*>(tdata + s), e - s);
+                                    };
+                                    auto col_dir = tl.cols.find("DirName");
+                                    auto col_file = tl.cols.find("FileName");
+                                    auto col_fsz = tl.cols.find("FileSize");
+                                    auto col_esz = tl.cols.find("ExtractSize");
+                                    auto col_foff = tl.cols.find("FileOffset");
+                                    if (col_dir != tl.cols.end() && col_file != tl.cols.end() &&
+                                        col_fsz != tl.cols.end() && col_esz != tl.cols.end() &&
+                                        col_foff != tl.cols.end()) {
+                                        auto vcpk = std::make_shared<VirtualCpk>();
+                                        vcpk->base_ = base_data_e;
+                                        vcpk->entry_count_ = tl.nrows;
+                                        vcpk->loose_count_ = overrides;
+
+                                        uint64_t cursor = content_off;
+                                        uint64_t enabled_packed = 0, enabled_data = 0;
+                                        bool ok = true;
+                                        for (uint32_t r = 0; r < tl.nrows; r++) {
+                                            uint8_t* row = tdata + tl.rows_off + size_t(r) * tl.row_len;
+                                            std::string dir = rcstr(be32(row + col_dir->second.row_rel));
+                                            std::string file = rcstr(be32(row + col_file->second.row_rel));
+                                            if (file.empty()) continue;
+                                            std::string full = dir.empty() ? file : (dir + "/" + file);
+                                            auto mit = lower_to_key.find(to_lower_ascii(full));
+                                            if (mit == lower_to_key.end()) { ok = false; break; }
+                                            const auto& item = merged[mit->second];
+
+                                            cursor = align_up(cursor, align_val);
+                                            uint64_t rel_off = cursor - file_off_base;
+                                            write_be32_at(row + col_fsz->second.row_rel, item.comp_size);
+                                            write_be32_at(row + col_esz->second.row_rel, item.extract_size);
+                                            write_be64_at(row + col_foff->second.row_rel, rel_off);
+                                            enabled_packed += item.comp_size;
+                                            enabled_data += item.extract_size;
+
+                                            if (item.comp_size > 0) {
+                                                Span sp;
+                                                sp.start = cursor;
+                                                sp.size = item.comp_size;
+                                                if (item.mem_buf) {
+                                                    sp.kind = SpanKind::MemoryBuffer;
+                                                    sp.mem_buf = item.mem_buf;
+                                                } else if (item.is_loose) {
+                                                    sp.kind = SpanKind::HostLooseFile;
+                                                    sp.src_offset = 0;
+                                                    sp.host_path = item.host_path;
+                                                } else {
+                                                    sp.kind = SpanKind::BaseCpk;
+                                                    sp.src_offset = item.base_abs_off;
+                                                }
+                                                vcpk->spans_.push_back(std::move(sp));
+                                            }
+                                            cursor = align_up(cursor + item.comp_size, align_val);
+                                        }
+
+                                        if (ok) {
+                                            if (t_enc) xor_cri_utf(tdata, static_cast<size_t>(tsz));
+
+                                            std::vector<uint8_t> etoc_raw;
+                                            if (etoc_orig_off && etoc_orig_sz && etoc_orig_off + etoc_orig_sz <= base_data_e.size) {
+                                                etoc_raw.resize(static_cast<size_t>(etoc_orig_sz));
+                                                if (base_data_e.read(etoc_orig_off, etoc_raw.data(), etoc_raw.size()) != etoc_raw.size()) {
+                                                    etoc_raw.clear();
+                                                }
+                                            }
+                                            const uint64_t etoc_off = align_up(std::max(cursor, content_off + align_val), align_val);
+                                            const uint64_t content_sz = etoc_off - content_off;
+
+                                            auto set_u64 = [&](const char* name, uint64_t v) {
+                                                auto it = hl.cols.find(name);
+                                                if (it != hl.cols.end() && it->second.type == 6) {
+                                                    write_be64_at(hbuf.data() + hl.rows_off + it->second.row_rel, v);
+                                                }
+                                            };
+                                            set_u64("ContentSize", content_sz);
+                                            if (!etoc_raw.empty()) set_u64("EtocOffset", etoc_off);
+                                            set_u64("EnabledPackedSize", enabled_packed);
+                                            set_u64("EnabledDataSize", enabled_data);
+                                            if (h_enc) xor_cri_utf(hbuf.data(), hbuf.size());
+                                            std::memcpy(head_blob.data() + 16, hbuf.data(), hbuf.size());
+
+                                            vcpk->header_and_toc_ = std::move(head_blob);
+                                            vcpk->etoc_block_ = std::move(etoc_raw);
+                                            vcpk->spans_.insert(vcpk->spans_.begin(),
+                                                                Span{0, vcpk->header_and_toc_.size(), SpanKind::MemoryHeader, 0, {}, {}});
+                                            if (!vcpk->etoc_block_.empty()) {
+                                                vcpk->spans_.push_back(Span{etoc_off, vcpk->etoc_block_.size(), SpanKind::MemoryEtoc, 0, {}, {}});
+                                                vcpk->total_size_ = etoc_off + vcpk->etoc_block_.size();
+                                            } else {
+                                                vcpk->total_size_ = etoc_off;
+                                            }
+                                            std::sort(vcpk->spans_.begin(), vcpk->spans_.end(),
+                                                      [](const Span& a, const Span& b) { return a.start < b.start; });
+                                            nx::log("fs: p4g mod: patched original data_e.cpk header/TOC/GTOC in place (align=%llu, %zu entries)",
+                                                    (unsigned long long)align_val, vcpk->entry_count_);
+                                            return vcpk;
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
