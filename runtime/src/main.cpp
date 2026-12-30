@@ -482,6 +482,29 @@ void boot() {
 
     apply_exefs_patches(nso);
 
+    const std::string skip_logos_cfg = plat::setting("NX_SKIP_LOGOS");
+    const char* skip_logos_env = std::getenv("NX_SKIP_LOGOS");
+    if ((skip_logos_env && skip_logos_env[0] == '1') || skip_logos_cfg == "1") {
+        std::string have;
+        for (uint8_t b : nso[0]->build_id) {
+            char hex[3];
+            std::snprintf(hex, sizeof hex, "%02X", b);
+            have += hex;
+        }
+        constexpr size_t kSkipLogosOff = 0x262214;
+        constexpr uint32_t kOrigInsn = 0x34000AE8u;  // cbz w8, 0x262370
+        constexpr uint32_t kNopInsn = 0xD503201Fu;   // nop
+        if (have.compare(0, 40, "66B2B6D53549A6364A43F69E282E3882F4D7028E") == 0 &&
+            nso[0]->image.size() >= kSkipLogosOff + 4) {
+            uint32_t cur = 0;
+            std::memcpy(&cur, nso[0]->image.data() + kSkipLogosOff, sizeof(cur));
+            if (cur == kOrigInsn) {
+                std::memcpy(nso[0]->image.data() + kSkipLogosOff, &kNopInsn, sizeof(kNopInsn));
+                log("%s: skipped intro logos (0x%zx -> nop)", game::kInfo.id, kSkipLogosOff);
+            }
+        }
+    }
+
     g_main = &nso[0]->info, g_sdk = &nso[1]->info;
     std::vector<const ModuleInfo*> mods;
     std::vector<const uint8_t*> img_ptrs;

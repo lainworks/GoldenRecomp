@@ -374,6 +374,12 @@ class Launcher : ComponentActivity() {
             subtitleEn = "Show native FPS and frametime capsule"
         ),
         OptionDef(
+            "NX_SKIP_LOGOS", "Skip intro logos",
+            listOf("0", "1"), listOf("Off", "On"),
+            0, isSwitch = true, switchOnValue = "1",
+            subtitleEn = "Jump straight past the startup logo screens"
+        ),
+        OptionDef(
             "NX_HUD_POS", "FPS position",
             listOf("tl", "tc", "tr", "bl", "bc", "br"),
             listOf("Top-Left", "Top-Center", "Top-Right", "Bottom-Left", "Bottom-Center", "Bottom-Right"),
@@ -557,7 +563,7 @@ class Launcher : ComponentActivity() {
 
     private val displayOptionKeys = listOf(
         "RESOLUTION", "GRAPHICS", "NX_FPS_CAP", "NX_SHADOWS",
-        "NX_STRETCH", "NX_SHOW_FPS", "NX_HUD_POS"
+        "NX_STRETCH", "NX_SHOW_FPS", "NX_SKIP_LOGOS", "NX_HUD_POS"
     )
     private val controlsOptionKeys = listOf(
         "NX_TOUCH_HIDE", "NX_TOUCH_SIZE", "NX_TOUCH_OPACITY",
@@ -2646,10 +2652,13 @@ class Launcher : ComponentActivity() {
                                             }
                                             item { SectionHeader("Effects & Performance") }
                                             item(key = "sub_stretch") {
-                                                OptionSegmentedRow("NX_STRETCH", Icons.Rounded.OpenWith, enabled = storageGranted, index = 0, count = 2)
+                                                OptionSegmentedRow("NX_STRETCH", Icons.Rounded.OpenWith, enabled = storageGranted, index = 0, count = 3)
                                             }
                                             item(key = "sub_show_fps") {
-                                                OptionSegmentedRow("NX_SHOW_FPS", Icons.Rounded.Timer, enabled = storageGranted, index = 1, count = 2)
+                                                OptionSegmentedRow("NX_SHOW_FPS", Icons.Rounded.Timer, enabled = storageGranted, index = 1, count = 3)
+                                            }
+                                            item(key = "sub_skip_logos") {
+                                                OptionSegmentedRow("NX_SKIP_LOGOS", Icons.Rounded.Speed, enabled = storageGranted, index = 2, count = 3)
                                             }
                                             val hudOn = optionMap["NX_SHOW_FPS"]?.isOn(picks["NX_SHOW_FPS"] ?: 0) ?: false
                                             if (hudOn) {
