@@ -284,13 +284,13 @@ endif()
 
 # P5R's import on the phone (games/p5r/import, ImportActivity): the game file checked and its shaders extracted;
 # the translation itself is libspirvharness.so (games/p5r/tools/build_harness_android.sh).
-if(ANDROID AND NX_GAME STREQUAL "p5r")
-    add_library(p5rimport SHARED games/p5r/import/p5r_import_jni.cpp games/p5r/import/p5r_shaders.cpp
+if(ANDROID AND (NX_GAME STREQUAL "p5r" OR NX_GAME STREQUAL "p4g"))
+    add_library(${NX_GAME}import SHARED "games/${NX_GAME}/import/${NX_GAME}_import_jni.cpp" "games/${NX_GAME}/import/${NX_GAME}_shaders.cpp"
         "${NX_IMPORTER_DIR}/nximport.cpp" "${NX_IMPORTER_DIR}/nxcrypto.cpp")
-    target_include_directories(p5rimport PRIVATE "${NX_IMPORTER_DIR}" games/p5r/import)
-    target_compile_options(p5rimport PRIVATE -O2 -fvisibility=hidden -march=armv8-a+crypto)
-    target_link_libraries(p5rimport PRIVATE log dl)
-    target_link_options(p5rimport PRIVATE -Wl,-z,max-page-size=16384)
+    target_include_directories(${NX_GAME}import PRIVATE "${NX_IMPORTER_DIR}" "games/${NX_GAME}/import")
+    target_compile_options(${NX_GAME}import PRIVATE -O2 -fvisibility=hidden -march=armv8-a+crypto)
+    target_link_libraries(${NX_GAME}import PRIVATE log dl)
+    target_link_options(${NX_GAME}import PRIVATE -Wl,-z,max-page-size=16384)
 endif()
 
 # NX_RELEASE: the runtime and the game's glue only (the recompiled game code does not change with it).

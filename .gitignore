@@ -19,3 +19,6 @@ nx.log
 local.properties
 games/p5r/android/build/
 games/p5r/android/app/build/
+games/p4g/android/.gradle/
+games/p4g/android/build/
+games/p4g/android/app/build/

@@ -1111,10 +1111,15 @@ extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_
 
 static void register_game_bridge(JNIEnv* env) {
     if (!env) return;
-    jclass cls = env->FindClass("git/imnathanzero/royalerecomp/GameBridge");
+    std::string bridge_cls = nx::game::kInfo.android_package ? nx::game::kInfo.android_package : "git.imnathanzero.royalerecomp";
+    for (char& ch : bridge_cls) {
+        if (ch == '.') ch = '/';
+    }
+    bridge_cls += "/GameBridge";
+    jclass cls = env->FindClass(bridge_cls.c_str());
     if (!cls || env->ExceptionCheck()) {
         if (env->ExceptionCheck()) env->ExceptionClear();
-        __android_log_print(ANDROID_LOG_WARN, "p5r", "RegisterNatives: GameBridge class not found");
+        __android_log_print(ANDROID_LOG_WARN, nx::game::kInfo.id, "RegisterNatives: %s class not found", bridge_cls.c_str());
         return;
     }
     static const JNINativeMethod methods[] = {
