@@ -13,6 +13,7 @@
 #include <cstring>
 #include <mutex>
 
+#include <nx/game.h>
 #include <nx/runtime.h>
 
 #include "motion.h"
@@ -151,7 +152,9 @@ void attach_bt_controller_jni(JNIEnv* env, int32_t device_id, bool enable) {
     jclass cl_cls = env->GetObjectClass(cl);
     jmethodID load_cls = env->GetMethodID(cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
     env->DeleteLocalRef(cl_cls);
-    jstring cls_name = env->NewStringUTF("git.imnathanzero.royalerecomp.ControllerMotionBridge");
+    const std::string pkg = nx::game::kInfo.android_package ? nx::game::kInfo.android_package : "git.imnathanzero.goldenrecomp";
+    const std::string bridge_cls_name = pkg + ".ControllerMotionBridge";
+    jstring cls_name = env->NewStringUTF(bridge_cls_name.c_str());
     jobject bridge_obj = load_cls ? env->CallObjectMethod(cl, load_cls, cls_name) : nullptr;
     env->DeleteLocalRef(cls_name);
     env->DeleteLocalRef(cl);
@@ -197,7 +200,8 @@ void* sensor_thread_main(void*) {
         attached = true;
     }
 
-    ASensorManager* mgr = ASensorManager_getInstanceForPackage("git.imnathanzero.royalerecomp");
+    const char* pkg = nx::game::kInfo.android_package ? nx::game::kInfo.android_package : "git.imnathanzero.goldenrecomp";
+    ASensorManager* mgr = ASensorManager_getInstanceForPackage(pkg);
     const ASensor* gyro = mgr ? ASensorManager_getDefaultSensor(mgr, ASENSOR_TYPE_GYROSCOPE) : nullptr;
     const ASensor* accel = mgr ? ASensorManager_getDefaultSensor(mgr, ASENSOR_TYPE_ACCELEROMETER) : nullptr;
     // ASENSOR_TYPE_GAME_ROTATION_VECTOR = 15 (no magnetometer drift), fallback to ROTATION_VECTOR = 11
@@ -399,7 +403,7 @@ void read_motion(MotionState& m) {
 
 // JNI callback from ControllerMotionBridge.kt for Android 12+ Bluetooth controller sensors
 extern "C" JNIEXPORT void JNICALL
-Java_git_imnathanzero_royalerecomp_ControllerMotionBridge_nativeOnControllerSensor(
+Java_git_imnathanzero_goldenrecomp_ControllerMotionBridge_nativeOnControllerSensor(
     JNIEnv*, jclass, jint sensor_type, jfloat x, jfloat y, jfloat z) {
     using namespace nx::plat;
     std::lock_guard lk(g_motion_mu);
