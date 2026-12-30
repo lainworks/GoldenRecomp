@@ -83,7 +83,7 @@ std::atomic<bool> g_bg_paused{false};
 std::atomic<bool> g_menu_paused{false};
 }  // namespace
 
-// ---- memory ---------------------------------------------------------------------------------------------------
+// Memory.
 
 bool reserve(uint64_t addr, uint64_t size) {
     void* p = mmap(reinterpret_cast<void*>(addr), size, PROT_NONE,
@@ -106,7 +106,7 @@ void decommit(uint64_t addr, uint64_t size) {
     mprotect(reinterpret_cast<void*>(addr), size, PROT_NONE);
 }
 
-// ---- threads and time -----------------------------------------------------------------------------------------
+// Threads and time.
 
 struct ThreadStart {
     ThreadFn fn;
@@ -222,7 +222,7 @@ void pin_current_thread_to_big_cores(const char* thread_name) {
 
     int rc = sched_setaffinity(0, sizeof(cpu_set_t), &m.big);
     if (rc != 0) {
-        __android_log_print(ANDROID_LOG_WARN, "p5r", "Failed to pin thread '%s': errno %d", thread_name, rc);
+        __android_log_print(ANDROID_LOG_WARN, nx::game::kInfo.id, "Failed to pin thread '%s': errno %d", thread_name, rc);
     }
 }
 
@@ -236,7 +236,7 @@ void pin_current_thread_to_core(int core_id, const char* thread_name) {
 
     int rc = sched_setaffinity(0, sizeof(cpu_set_t), &cpuset);
     if (rc != 0) {
-        __android_log_print(ANDROID_LOG_WARN, "p5r", "Failed to pin thread '%s' to Core %d: errno %d", thread_name, core_id, rc);
+        __android_log_print(ANDROID_LOG_WARN, nx::game::kInfo.id, "Failed to pin thread '%s' to Core %d: errno %d", thread_name, core_id, rc);
     }
 }
 
@@ -246,7 +246,7 @@ void pin_current_thread_to_little_cores(const char* thread_name) {
 
     int rc = sched_setaffinity(0, sizeof(cpu_set_t), &m.little);
     if (rc != 0) {
-        __android_log_print(ANDROID_LOG_WARN, "p5r", "Failed to pin thread '%s' to Little Cores: errno %d", thread_name, rc);
+        __android_log_print(ANDROID_LOG_WARN, nx::game::kInfo.id, "Failed to pin thread '%s' to Little Cores: errno %d", thread_name, rc);
     }
 }
 
@@ -262,18 +262,18 @@ void reset_current_thread_affinity(const char* thread_name) {
 
     int rc = sched_setaffinity(0, sizeof(cpu_set_t), &cpuset);
     if (rc != 0) {
-        __android_log_print(ANDROID_LOG_WARN, "p5r", "Failed to reset affinity for thread '%s': errno %d", thread_name, rc);
+        __android_log_print(ANDROID_LOG_WARN, nx::game::kInfo.id, "Failed to reset affinity for thread '%s': errno %d", thread_name, rc);
     }
 }
 
 void set_thread_priority(int priority) {
     int rc = setpriority(PRIO_PROCESS, 0, priority);
     if (rc != 0) {
-        __android_log_print(ANDROID_LOG_WARN, "p5r", "Failed to set thread priority %d: errno %d", priority, errno);
+        __android_log_print(ANDROID_LOG_WARN, nx::game::kInfo.id, "Failed to set thread priority %d: errno %d", priority, errno);
     }
 }
 
-// ---- sampling profiler (simpleperf is not always allowed on retail phones) ------------------------------------
+// Sampling profiler (simpleperf is not always allowed on retail phones).
 
 namespace {
 constexpr uint32_t kMaxSamples = 1u << 18;
@@ -371,7 +371,7 @@ uint64_t monotonic_ns() {
     return uint64_t(ts.tv_sec) * 1000000000ull + uint64_t(ts.tv_nsec);
 }
 
-// ---- files and output -----------------------------------------------------------------------------------------
+// Files and output.
 
 FILE* fopen_utf8(const std::string& path, const char* mode) { return std::fopen(path.c_str(), mode); }
 int64_t ftell64(FILE* f) { return ftello(f); }
@@ -430,7 +430,7 @@ std::string setting(const std::string& key) {
     return {};
 }
 
-// ---- window ---------------------------------------------------------------------------------------------------
+// Window.
 
 // The window handed out stays valid for good (we hold a reference): Android destroys the activity's window when
 // the app goes to the background or the screen locks (APP_CMD_TERM_WINDOW), and until then we wait for one.
@@ -584,7 +584,7 @@ float default_render_scale() {
     return scale;
 }
 
-// ---- Vulkan ---------------------------------------------------------------------------------------------------
+// Vulkan.
 
 #if defined(NX_CUSTOM_DRIVER)
 // A GPU driver the user imported (the launcher's "Import GPU driver", e.g. Turnip for Adreno or custom/PanVK for Mali),
@@ -782,7 +782,7 @@ int vulkan_create_surface(void* instance, void* native_window, uint64_t* surface
 
 }  // namespace nx::plat
 
-// ---- crash handler and entry ----------------------------------------------------------------------------------
+// Crash handler and entry.
 
 namespace nx::nvn {
 void log_recent_passes();  // nvn_renderpass.cpp: the last render passes begun
@@ -928,7 +928,7 @@ void on_cmd(android_app* app, int32_t cmd) {
 
 }  // namespace
 
-// ---- immersive mode: the status and navigation bars hidden (a swipe from an edge shows them for a moment) --------
+// Immersive mode: status and navigation bars hidden until an edge swipe.
 // Only the UI thread may touch the window's views; android_main runs on another. Our ANativeActivity_onCreate (on
 // the UI thread) registers a pipe with the UI thread's looper: writing a byte to it runs the request there.
 
@@ -1032,49 +1032,49 @@ extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_
     bool prev = nx::plat::fps_overlay();
     bool next = (on == JNI_TRUE);
     nx::plat::set_fps_overlay(next);
-    __android_log_print(ANDROID_LOG_INFO, "p5r", "GameBridge.nativeSetFpsOverlay(%p): %d -> %d",
+    __android_log_print(ANDROID_LOG_INFO, nx::game::kInfo.id, "GameBridge.nativeSetFpsOverlay(%p): %d -> %d",
                         &nx::plat::g_fps_overlay_state, prev ? 1 : 0, next ? 1 : 0);
 }
 extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_nativeSetFsr(JNIEnv*, jclass, jboolean on) {
     bool prev = nx::plat::fsr_enabled();
     bool next = (on == JNI_TRUE);
     nx::plat::set_fsr_enabled(next);
-    __android_log_print(ANDROID_LOG_INFO, "p5r", "GameBridge.nativeSetFsr(%p): %d -> %d",
+    __android_log_print(ANDROID_LOG_INFO, nx::game::kInfo.id, "GameBridge.nativeSetFsr(%p): %d -> %d",
                         &nx::plat::g_fsr_state, prev ? 1 : 0, next ? 1 : 0);
 }
 extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_nativeSetBloomDisabled(JNIEnv*, jclass, jboolean off) {
     bool prev = nx::plat::bloom_disabled();
     bool next = (off == JNI_TRUE);
     nx::plat::set_bloom_disabled(next);
-    __android_log_print(ANDROID_LOG_INFO, "p5r", "GameBridge.nativeSetBloomDisabled(%p): %d -> %d",
+    __android_log_print(ANDROID_LOG_INFO, nx::game::kInfo.id, "GameBridge.nativeSetBloomDisabled(%p): %d -> %d",
                         &nx::plat::g_bloom_disabled_state, prev ? 1 : 0, next ? 1 : 0);
 }
 extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_nativeSetTouchEnabled(JNIEnv*, jclass, jboolean on) {
     bool next = (on == JNI_TRUE);
     nx::plat::set_touch_enabled_live(next);
-    __android_log_print(ANDROID_LOG_INFO, "p5r", "GameBridge.nativeSetTouchEnabled: %d", next ? 1 : 0);
+    __android_log_print(ANDROID_LOG_INFO, nx::game::kInfo.id, "GameBridge.nativeSetTouchEnabled: %d", next ? 1 : 0);
 }
 extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_nativeSetTouchOpacity(JNIEnv*, jclass, jint pct) {
     nx::plat::set_touch_opacity_live(int(pct));
-    __android_log_print(ANDROID_LOG_INFO, "p5r", "GameBridge.nativeSetTouchOpacity: %d", int(pct));
+    __android_log_print(ANDROID_LOG_INFO, nx::game::kInfo.id, "GameBridge.nativeSetTouchOpacity: %d", int(pct));
 }
 extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_nativeReloadTouchLayout(JNIEnv*, jclass) {
     nx::plat::reload_touch_layout();
-    __android_log_print(ANDROID_LOG_INFO, "p5r", "GameBridge.nativeReloadTouchLayout");
+    __android_log_print(ANDROID_LOG_INFO, nx::game::kInfo.id, "GameBridge.nativeReloadTouchLayout");
 }
 extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_nativeRecenterGyro(JNIEnv*, jclass) {
     nx::plat::motion_recenter();
-    __android_log_print(ANDROID_LOG_INFO, "p5r", "GameBridge.nativeRecenterGyro");
+    __android_log_print(ANDROID_LOG_INFO, nx::game::kInfo.id, "GameBridge.nativeRecenterGyro");
 }
 extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_nativeSetMuted(JNIEnv*, jclass, jboolean muted) {
     bool next = (muted == JNI_TRUE);
     nx::plat::audio_set_muted(next);
-    __android_log_print(ANDROID_LOG_INFO, "p5r", "GameBridge.nativeSetMuted: %d", next ? 1 : 0);
+    __android_log_print(ANDROID_LOG_INFO, nx::game::kInfo.id, "GameBridge.nativeSetMuted: %d", next ? 1 : 0);
 }
 extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_nativeSetPaused(JNIEnv*, jclass, jboolean paused) {
     bool next = (paused == JNI_TRUE);
     nx::plat::set_game_paused(next);
-    __android_log_print(ANDROID_LOG_INFO, "p5r", "GameBridge.nativeSetPaused(%p): %d",
+    __android_log_print(ANDROID_LOG_INFO, nx::game::kInfo.id, "GameBridge.nativeSetPaused(%p): %d",
                         &nx::plat::g_menu_paused, next ? 1 : 0);
 }
 namespace nx::nvn {
@@ -1106,7 +1106,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_git_imnathanzero_royalerecomp_GameBri
 extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_nativePrepareExit(JNIEnv*, jclass) {
     nx::plat::set_game_paused(false);
     nx::nvn::pipeline_cache_save();
-    __android_log_print(ANDROID_LOG_INFO, "p5r", "GameBridge.nativePrepareExit");
+    __android_log_print(ANDROID_LOG_INFO, nx::game::kInfo.id, "GameBridge.nativePrepareExit");
 }
 
 static std::atomic<bool> g_game_bridge_registered{false};
@@ -1194,7 +1194,7 @@ extern "C" JNIEXPORT void ANativeActivity_onCreate(ANativeActivity* activity, vo
     glue_ANativeActivity_onCreate(activity, saved, size);
 }
 
-// ---- vibration (plat::rumble) ---------------------------------------------------------------------------------
+// Vibration (plat::rumble).
 // The game sends its motors' strength as often as it likes; it holds until the game sends another, as on a Switch. A
 // thread of our own turns it into Vibrator calls: a 200 ms one-shot at that strength, renewed every 100 ms while it
 // holds or as soon as it changes, cancelled when it drops to 0 or the app goes to the background. The thread sleeps
