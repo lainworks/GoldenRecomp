@@ -40,6 +40,7 @@
 #include <nx/game.h>
 #include <nx/runtime.h>
 
+#include "input_stick.h"
 #include "kernel.h"
 #include "platform.h"
 #include "platform_android.h"
@@ -48,7 +49,7 @@
 // Android input: game controllers and touch (split from platform_android.cpp).
 namespace nx::plat {
 
-// ---- input: game controllers + touch --------------------------------------------------------------------------
+// Input: game controllers and touch.
 // Touch: left half = virtual stick (relative to where the finger went down); right half = four buttons in a
 // diamond around the thumb (Y attack up-left, X special up-right, B dash down-left, A interact down-right), top
 // corners L / R, top centre +. Games with a drawn layout (touch_layout.cpp) use its buttons instead, and may make the
@@ -110,6 +111,44 @@ float camera_sens() {
         return float(v) / 100.0f;
     }();
     return s;
+}
+
+bool p4g_input() {
+    static const bool enabled = [] {
+        return std::strcmp(nx::game::kInfo.id, "p4g") == 0;
+    }();
+    return enabled;
+}
+
+float gamepad_stick_full() {
+    static const float full = [] {
+        const char* e = std::getenv("NX_STICK_FULL");
+        char* end = nullptr;
+        const float v = e ? std::strtof(e, &end) : 0.80f;
+        if (e && (end == e || *end || !std::isfinite(v))) return 0.80f;
+        return v == 0 ? 0.0f : std::clamp(v, 0.60f, 1.0f);
+    }();
+    return full;
+}
+
+bool gamepad_run_fix() {
+    static const bool on = [] {
+        if (!p4g_input()) return false;
+        const char* e = std::getenv("NX_P4G_STICK_FIX");
+        return (!e || std::strcmp(e, "0") != 0) && gamepad_stick_full() > 0;
+    }();
+    return on;
+}
+
+GamepadRunStick g_gamepad_run;
+int32_t g_run_device = -1;
+bool g_run_seen = false;
+
+void sample_gamepad_left(uint64_t now) {
+    if (!gamepad_run_fix() || !g_run_seen) return;
+    const StickPosition left = g_gamepad_run.sample(now);
+    g_pad_buttons.lx = left.x;
+    g_pad_buttons.ly = left.y;
 }
 
 uint64_t key_to_button(int32_t k) {
@@ -225,6 +264,27 @@ int32_t on_input(android_app*, AInputEvent* e) {
             out_y = int32_t(std::clamp(y * inv, -1.f, 1.f) * kStickMax);
         };
         stick_axes(AMOTION_EVENT_AXIS_X, AMOTION_EVENT_AXIS_Y, g_pad_buttons.lx, g_pad_buttons.ly);
+        if (gamepad_run_fix()) {
+            const uint64_t now = monotonic_ns();
+            const int32_t dev = AInputEvent_getDeviceId(e);
+            if (g_run_seen && dev != g_run_device) g_gamepad_run.reset();
+            g_run_device = dev;
+            g_run_seen = true;
+            const float x = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_X, 0);
+            const float y = -AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_Y, 0);
+            float peak_x = x, peak_y = y;
+            double peak = std::isfinite(x) && std::isfinite(y) ? std::hypot(double(x), double(y)) : 0;
+            const size_t history = AMotionEvent_getHistorySize(e);
+            for (size_t h = 0; h < history; ++h) {
+                const float hx = AMotionEvent_getHistoricalAxisValue(e, AMOTION_EVENT_AXIS_X, 0, h);
+                const float hy = -AMotionEvent_getHistoricalAxisValue(e, AMOTION_EVENT_AXIS_Y, 0, h);
+                if (!std::isfinite(hx) || !std::isfinite(hy)) continue;
+                const double r = std::hypot(double(hx), double(hy));
+                if (r > peak) peak = r, peak_x = hx, peak_y = hy;
+            }
+            g_gamepad_run.update(x, y, peak_x, peak_y, now, gamepad_stick_full());
+            sample_gamepad_left(now);
+        }
         int32_t rx = 0, ry = 0;
         stick_axes(AMOTION_EVENT_AXIS_Z, AMOTION_EVENT_AXIS_RZ, rx, ry);
         if (!rx && !ry) stick_axes(AMOTION_EVENT_AXIS_RX, AMOTION_EVENT_AXIS_RY, rx, ry);
@@ -325,6 +385,8 @@ bool headless() {  // NX_HEADLESS (platform.h)
 
 void read_pad(PadState& p) {
     std::lock_guard lk(g_in);
+    const uint64_t now = monotonic_ns();
+    if (gamepad_run_fix()) sample_gamepad_left(now);
     p.buttons |= g_pad_buttons.buttons;
     if (g_pad_buttons.lx || g_pad_buttons.ly) {
         p.lx = g_pad_buttons.lx;
@@ -335,7 +397,6 @@ void read_pad(PadState& p) {
     float radius = std::max(1.f, g_h * 0.12f);
     size_t drawn = 0;
     touch_buttons(drawn);
-    const uint64_t now = monotonic_ns();
     g_latched.erase(std::remove_if(g_latched.begin(), g_latched.end(), [&](const Latch& l) { return now >= l.until_ns; }),
                     g_latched.end());
     for (const auto& l : g_latched) p.buttons |= l.button;
@@ -344,8 +405,14 @@ void read_pad(PadState& p) {
         if (t.stick == kLeftStick) {
             float sx = dx * stick_sens();
             float sy = -dy * stick_sens();
-            p.lx = int32_t(std::clamp(sx, -1.f, 1.f) * kStickMax);
-            p.ly = int32_t(std::clamp(sy, -1.f, 1.f) * kStickMax);
+            if (p4g_input()) {
+                const StickPosition left = radial_stick(sx, sy, 0.f, 0.98f);
+                p.lx = left.x;
+                p.ly = left.y;
+            } else {
+                p.lx = int32_t(std::clamp(sx, -1.f, 1.f) * kStickMax);
+                p.ly = int32_t(std::clamp(sy, -1.f, 1.f) * kStickMax);
+            }
             // A drawn layout's stick pushed nearly all the way may hold a button too (Wonder: Y, dash), so running
             // needs no second thumb on the right side.
             if (drawn && std::abs(dx) > 0.85f) p.buttons |= touch_stick_full_button();

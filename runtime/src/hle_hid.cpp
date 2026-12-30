@@ -3,6 +3,7 @@
 // on Android.
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <deque>
 #include <algorithm>
 #include <cstring>
@@ -62,6 +63,17 @@ PadState read() {
     for (const auto& s : script)
         if (g_frame >= s.frame && g_frame < s.frame + 8) p.buttons |= s.buttons;
     read_pad(p);
+    // Limit stick magnitude while preserving direction so diagonals match circular Switch sticks.
+    {
+        const double lm = std::hypot(double(p.lx), double(p.ly));
+        if (lm > double(kStickMax))
+            p.lx = decltype(p.lx)(double(p.lx) * double(kStickMax) / lm),
+            p.ly = decltype(p.ly)(double(p.ly) * double(kStickMax) / lm);
+        const double rm = std::hypot(double(p.rx), double(p.ry));
+        if (rm > double(kStickMax))
+            p.rx = decltype(p.rx)(double(p.rx) * double(kStickMax) / rm),
+            p.ry = decltype(p.ry)(double(p.ry) * double(kStickMax) / rm);
+    }
     // Stick directions as buttons, like the hid sysmodule reports them.
     constexpr int32_t t = kStickMax / 2;
     if (p.lx < -t) p.buttons |= kStickLLeft;
