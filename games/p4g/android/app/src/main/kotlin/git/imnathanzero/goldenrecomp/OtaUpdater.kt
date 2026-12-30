@@ -31,7 +31,7 @@ sealed class OtaState {
 
 object OtaUpdater {
     private const val LATEST_RELEASE_API =
-        "https://api.github.com/repos/imnathanzero/GoldenRecomp/releases/latest"
+        "https://api.github.com/repos/lainworks/GoldenRecomp/releases/latest"
 
     fun parseVersionParts(version: String): List<Int> {
         val cleaned = version.trim().removePrefix("v").removePrefix("V")
