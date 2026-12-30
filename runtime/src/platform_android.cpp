@@ -1109,16 +1109,50 @@ extern "C" JNIEXPORT void JNICALL Java_git_imnathanzero_royalerecomp_GameBridge_
     __android_log_print(ANDROID_LOG_INFO, "p5r", "GameBridge.nativePrepareExit");
 }
 
-static void register_game_bridge(JNIEnv* env) {
-    if (!env) return;
-    std::string bridge_cls = nx::game::kInfo.android_package ? nx::game::kInfo.android_package : "git.imnathanzero.royalerecomp";
-    for (char& ch : bridge_cls) {
+static std::atomic<bool> g_game_bridge_registered{false};
+
+static jclass find_app_class(JNIEnv* env, jobject activity, const char* dotted_name) {
+    if (!env || !dotted_name) return nullptr;
+    std::string slash_name(dotted_name);
+    for (char& ch : slash_name) {
         if (ch == '.') ch = '/';
     }
-    bridge_cls += "/GameBridge";
-    jclass cls = env->FindClass(bridge_cls.c_str());
-    if (!cls || env->ExceptionCheck()) {
+    jclass cls = env->FindClass(slash_name.c_str());
+    if (cls && !env->ExceptionCheck()) return cls;
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (!activity) return nullptr;
+    jclass act_cls = env->GetObjectClass(activity);
+    if (!act_cls || env->ExceptionCheck()) {
         if (env->ExceptionCheck()) env->ExceptionClear();
+        return nullptr;
+    }
+    jmethodID get_cl = env->GetMethodID(act_cls, "getClassLoader", "()Ljava/lang/ClassLoader;");
+    jobject cl = get_cl ? env->CallObjectMethod(activity, get_cl) : nullptr;
+    env->DeleteLocalRef(act_cls);
+    if (!cl || env->ExceptionCheck()) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        return nullptr;
+    }
+    jclass cl_cls = env->GetObjectClass(cl);
+    jmethodID load_cls = env->GetMethodID(cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
+    env->DeleteLocalRef(cl_cls);
+    jstring jname = env->NewStringUTF(dotted_name);
+    jobject loaded = (load_cls && jname) ? env->CallObjectMethod(cl, load_cls, jname) : nullptr;
+    if (jname) env->DeleteLocalRef(jname);
+    env->DeleteLocalRef(cl);
+    if (!loaded || env->ExceptionCheck()) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        return nullptr;
+    }
+    return static_cast<jclass>(loaded);
+}
+
+static void register_game_bridge(JNIEnv* env, jobject activity = nullptr) {
+    if (!env || g_game_bridge_registered.load(std::memory_order_acquire)) return;
+    std::string bridge_pkg = nx::game::kInfo.android_package ? nx::game::kInfo.android_package : "git.imnathanzero.royalerecomp";
+    std::string bridge_cls = bridge_pkg + ".GameBridge";
+    jclass cls = find_app_class(env, activity, bridge_cls.c_str());
+    if (!cls) {
         __android_log_print(ANDROID_LOG_WARN, nx::game::kInfo.id, "RegisterNatives: %s class not found", bridge_cls.c_str());
         return;
     }
@@ -1139,12 +1173,21 @@ static void register_game_bridge(JNIEnv* env) {
     jint rc = env->RegisterNatives(cls, methods, sizeof(methods) / sizeof(methods[0]));
     env->DeleteLocalRef(cls);
     if (env->ExceptionCheck()) env->ExceptionClear();
-    __android_log_print(ANDROID_LOG_INFO, "p5r", "RegisterNatives(GameBridge) rc=%d", int(rc));
+    if (rc == JNI_OK) g_game_bridge_registered.store(true, std::memory_order_release);
+    __android_log_print(ANDROID_LOG_INFO, nx::game::kInfo.id, "RegisterNatives(%s) rc=%d", bridge_cls.c_str(), int(rc));
+}
+
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
+    JNIEnv* env = nullptr;
+    if (vm && vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_OK && env) {
+        register_game_bridge(env, nullptr);
+    }
+    return JNI_VERSION_1_6;
 }
 
 extern "C" JNIEXPORT void ANativeActivity_onCreate(ANativeActivity* activity, void* saved, size_t size) {
     g_activity = activity;
-    register_game_bridge(activity->env);
+    register_game_bridge(activity->env, activity->clazz);
     if (activity->internalDataPath) nx::plat::g_internal_dir = activity->internalDataPath;
     if (g_ui_pipe[0] < 0 && pipe2(g_ui_pipe, O_NONBLOCK | O_CLOEXEC) == 0)
         ALooper_addFd(ALooper_forThread(), g_ui_pipe[0], ALOOPER_POLL_CALLBACK, ALOOPER_EVENT_INPUT, on_ui_request, nullptr);
