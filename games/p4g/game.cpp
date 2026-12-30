@@ -35,6 +35,9 @@ void game::renderer_start() {
     if (started.exchange(true)) return;
 #if defined(__ANDROID__)
     setenv("NX_CLEARS_V2", "1", 0);
+    // P4G requests 16x AF on ground/walls; 4x looks nearly identical at 720p and saves mobile GPU fillrate.
+    setenv("NX_MAX_ANISO", "4", 0);
+    setenv("NX_VERTEX_UPLOAD_RANGES", "0", 0);
 #endif
 }
 
